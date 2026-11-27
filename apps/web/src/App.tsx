@@ -3,6 +3,19 @@ import { DocumentDetail } from "./components/DocumentDetail";
 import { DocumentList } from "./components/DocumentList";
 import { VersionView } from "./components/VersionView";
 import { usingSample } from "./data";
+import { describeHealth, fetchHealth } from "./health";
+
+/** Shown only when the API is not fully healthy: a warning if only Redis is down, an error otherwise. */
+function HealthBanner() {
+  const [problem, setProblem] = useState<{ text: string; warning: boolean } | null>(null);
+  useEffect(() => {
+    fetchHealth()
+      .then((h) => setProblem(h.ok && h.redis ? null : { text: describeHealth(h), warning: h.ok }))
+      .catch(() => setProblem({ text: "Not OK: the API did not answer", warning: false }));
+  }, []);
+  if (!problem) return null;
+  return <div className={`banner ${problem.warning ? "warn" : "error"}`}>{problem.text}</div>;
+}
 
 /** Pages live in the URL hash: #/, #/documents/:id, #/documents/:id/versions/:n. No router needed. */
 function useHash() {
@@ -29,6 +42,7 @@ export function App() {
         <a href="#/">Document review</a>
         {usingSample && <span className="sample-flag">Sample data</span>}
       </h1>
+      {!usingSample && <HealthBanner />}
       {page}
     </main>
   );
