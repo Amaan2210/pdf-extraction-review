@@ -1,4 +1,5 @@
 import type { ReviewRequest, Value } from "@lomi/contracts";
+import { checkValue } from "@lomi/extraction";
 import { useState } from "react";
 import { describePrior, fieldLabel, showValue } from "../format";
 
@@ -39,18 +40,24 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
   const [busy, setBusy] = useState(false);
   const [newValue, setNewValue] = useState("");
   const [note, setNote] = useState("");
+  /** The API's refusal (for example a 400 on a bad correction), shown in the row. */
+  const [error, setError] = useState<string | null>(null);
 
   const gap = v.gapKind !== null;
   const review = v.review;
+  // The same type check the API runs, so a bad value is caught before it is sent.
+  const problem = newValue.trim() === "" ? null : checkValue(v.fieldType, newValue.trim());
 
   async function send(request: ReviewRequest) {
     if (!onReview) return;
     setBusy(true);
+    setError(null);
     try {
       await onReview(request);
       setCorrecting(false);
-    } catch {
-      // The page shows the error; keep the form open so nothing typed is lost.
+    } catch (err) {
+      // Keep the form open so nothing typed is lost.
+      setError(err instanceof Error ? err.message : "The review was not saved");
     } finally {
       setBusy(false);
     }
@@ -59,6 +66,7 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
   function openCorrection() {
     setNewValue(v.valueInEffect ?? "");
     setNote(review?.note ?? "");
+    setError(null);
     setCorrecting(true);
   }
 
@@ -131,7 +139,7 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
             Note (optional)
             <input value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <button type="submit" disabled={busy || newValue.trim() === ""}>
+          <button type="submit" disabled={busy || newValue.trim() === "" || problem !== null}>
             Save correction
           </button>
           <button type="button" onClick={() => setCorrecting(false)}>
@@ -139,6 +147,8 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
           </button>
         </form>
       )}
+      {editable && correcting && problem && <div className="error">{problem}</div>}
+      {editable && error && <div className="error">{error}</div>}
     </li>
   );
 }

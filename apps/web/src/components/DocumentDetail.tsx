@@ -101,10 +101,8 @@ export function DocumentDetail({ id }: { id: string }) {
       await data.review(valueId, request);
       setMessage(null);
     } catch (err) {
-      if (!(err instanceof OutOfDateError)) {
-        setMessage(errorText(err));
-        throw err;
-      }
+      // Other errors (such as a 400 on a bad correction) are shown in the value's own row.
+      if (!(err instanceof OutOfDateError)) throw err;
       setMessage("This document has a newer version, so that review was not saved. Showing the newest version now.");
     }
     await load();

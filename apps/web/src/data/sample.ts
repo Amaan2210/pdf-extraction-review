@@ -13,6 +13,7 @@ import type {
   Value,
   VersionStatus,
 } from "@lomi/contracts";
+import { checkValue } from "@lomi/extraction";
 import { OutOfDateError, type DataSource } from "./source";
 import * as texts from "./sample-texts";
 
@@ -442,6 +443,9 @@ export const sample: DataSource = {
         if (v !== newest(doc)) {
           throw new OutOfDateError("This document has a newer version. Your review was not saved.");
         }
+        // Like the API's 400: a correction must fit the field's type.
+        const problem = request.decision === "correct" ? checkValue(value.fieldType, request.value) : null;
+        if (problem) throw new Error(problem);
         value.review =
           request.decision === "approve" ? approved(now()) : corrected(request.value, request.note || null, now());
         value.state = stateOf(value.review);

@@ -46,6 +46,14 @@ describe("sample data", () => {
     expect(after.progress).toEqual({ pending: 2, approved: 0, corrected: 1, carriedOver: 2, total: 5 });
   });
 
+  it("a correction that does not fit its field type is refused with the reason", async () => {
+    const doc = await sample.getDocument("doc-invoice-001");
+    const total = doc.values.find((v) => v.field === "total_amount")!;
+    await expect(sample.review(total.id, { decision: "correct", value: "about six thousand" })).rejects.toThrow(
+      "Not a valid amount",
+    );
+  });
+
   it("a review on an old version is refused as out of date", async () => {
     const old = await sample.getVersion("doc-invoice-001", 1);
     await expect(sample.review(old.values[0].id, { decision: "approve" })).rejects.toBeInstanceOf(OutOfDateError);
