@@ -1,6 +1,7 @@
 import express, { type Express } from "express";
 import type { HealthReply } from "@lomi/contracts";
 import { documentRoutes, errorHandler, type DocumentDeps } from "./documents.js";
+import { reviewRoutes, type ReviewDeps } from "./reviews.js";
 
 /** What the app needs from the outside world. Passed in so tests can fake it. */
 export type AppDeps = {
@@ -8,6 +9,8 @@ export type AppDeps = {
   redisReachable: () => Promise<boolean>;
   /** The document routes. Left out by tests that only need /health. */
   documents?: DocumentDeps;
+  /** The review route. Left out by tests that only need /health. */
+  reviews?: ReviewDeps;
 };
 
 export function createApp(deps: AppDeps): Express {
@@ -29,6 +32,7 @@ export function createApp(deps: AppDeps): Express {
   });
 
   if (deps.documents) app.use(documentRoutes(deps.documents));
+  if (deps.reviews) app.use(reviewRoutes(deps.reviews));
   app.use(errorHandler);
 
   return app;

@@ -8,7 +8,7 @@
 import type { PrismaClient } from "@lomi/db";
 import { buildPrompt, buildReplySchema, buildValues, fieldsFor, parseReply, type ExpectedFields } from "@lomi/extraction";
 import type { Limits } from "./config.js";
-import { callWithLimits, LimitError, sortError, type CallResult, type LlmClient } from "./llm.js";
+import { callWithLimits, LimitError, failureReason, type CallResult, type LlmClient } from "./llm.js";
 import { readPdfText } from "./pdf.js";
 import {
   claimVersion,
@@ -55,7 +55,7 @@ export async function extractVersion(deps: ExtractDeps, versionId: string): Prom
       deps.log(`job ${versionId}: ${error.message}, wrote nothing`);
       return;
     }
-    const reason = error instanceof TryFailed ? error.message : sortError(error).reason;
+    const reason = error instanceof TryFailed ? error.message : failureReason(error);
     const saved = await failVersion(deps.prisma, claim, reason);
     deps.log(saved ? `job ${versionId}: failed: ${reason}` : `job ${versionId}: lost the claim, did not write failed`);
   } finally {
@@ -143,7 +143,7 @@ async function runTry(deps: ExtractDeps, claim: Claim, signal: AbortSignal): Pro
     );
   } catch (error) {
     const reason =
-      error instanceof TryFailed || error instanceof LostClaimError ? error.message : sortError(error).reason;
+      error instanceof TryFailed || error instanceof LostClaimError ? error.message : failureReason(error);
     await prisma.llmTry.update({
       where: { id: llmTry.id },
       data: { error: reason, durationMs: Date.now() - started, finishedAt: new Date() },

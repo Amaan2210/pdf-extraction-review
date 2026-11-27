@@ -6,7 +6,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@lomi/db";
-import type { ValueToSave } from "@lomi/extraction";
+import { carriesOver, pickComparison, type ValueToSave } from "@lomi/extraction";
 
 /** This worker no longer owns the version. Stop, write nothing. */
 export class LostClaimError extends Error {
@@ -55,15 +55,17 @@ export async function saveText(prisma: PrismaClient, claim: Claim, text: string)
 }
 
 /**
- * The final save: the values and status `extracted`, all or nothing.
+ * The final save: the values, the carried-over reviews and status
+ * `extracted`, all or nothing.
  *
  * 1. Take the document lock (T1): touch the document row, so a review or a
  *    new-version upload for this document waits until we are done.
  * 2. The guarded finish. If it changes no row, throw: the whole save is
  *    rolled back and nothing is written.
- * 3. Write the values.
- *
- * Thread 4 adds carry-over of earlier reviews here, after step 2.
+ * 3. Read the earlier versions' values and reviews. This happens after the
+ *    lock, so a review that committed before it is seen here (B6).
+ * 4. Write the values, and for each unchanged value whose earlier value had a
+ *    review, a copy of that review marked carried over (B4).
  */
 export async function saveExtractionResult(
   prisma: PrismaClient,
@@ -80,9 +82,38 @@ export async function saveExtractionResult(
     });
     if (count !== 1) throw new LostClaimError(claim.versionId);
 
-    await tx.extractedValue.createMany({
-      data: values.map((v) => ({ ...v, versionId: claim.versionId })),
+    const version = await tx.documentVersion.findUniqueOrThrow({
+      where: { id: claim.versionId },
+      select: { versionNumber: true, text: true },
     });
+    const earlier = await tx.extractedValue.findMany({
+      where: { version: { documentId, status: "extracted", versionNumber: { lt: version.versionNumber } } },
+      include: { review: true, version: { select: { versionNumber: true } } },
+    });
+
+    // Ids made here, so the copied reviews can point at their values in this same save.
+    const rows = values.map((v) => ({ ...v, id: randomUUID(), versionId: claim.versionId }));
+    const reviews = [];
+    for (const row of rows) {
+      const base = pickComparison(
+        earlier.filter((e) => e.field === row.field).map((e) => ({ ...e, versionNumber: e.version.versionNumber })),
+      );
+      if (base?.review && carriesOver(row.fieldType, base, row, version.text ?? "")) {
+        reviews.push({
+          valueId: row.id,
+          decision: base.review.decision,
+          correctedValue: base.review.correctedValue,
+          note: base.review.note,
+          carriedOver: true,
+          carriedFromReviewId: base.review.id,
+          // When the reviewer made the decision, not when it was copied.
+          reviewedAt: base.review.reviewedAt,
+        });
+      }
+    }
+
+    await tx.extractedValue.createMany({ data: rows });
+    await tx.review.createMany({ data: reviews });
   });
 }
 

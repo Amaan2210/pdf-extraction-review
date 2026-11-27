@@ -218,6 +218,9 @@ importers:
       '@lomi/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@lomi/extraction':
+        specifier: workspace:*
+        version: link:../../packages/extraction
       '@lomi/queue':
         specifier: workspace:*
         version: link:../../packages/queue
