@@ -23,6 +23,7 @@ enum VersionStatus {
 enum GapKind {
   not_found       /// Claude says the field is not in the document
   quote_not_found /// Claude gave a value but its quote failed the check
+  invalid_value   /// the quote passed, but the value does not fit its field type
 }
 
 /// A stored review's decision (B5).
