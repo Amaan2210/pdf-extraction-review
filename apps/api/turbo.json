@@ -1,0 +1,13 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/worker/src/**",
+        "$TURBO_ROOT$/packages/extraction/test/invoice-texts.ts"
+      ]
+    }
+  }
+}
