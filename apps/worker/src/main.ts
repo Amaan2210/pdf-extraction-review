@@ -12,8 +12,10 @@ import { extractVersion, type ExtractDeps } from "./extract.js";
 import { AnthropicLlm } from "./llm.js";
 import { waitForServices } from "./wait.js";
 
-// The Docker health check looks for this file.
+// The Docker health check reads this file's age: it is rewritten every 30 s
+// while the worker is working, and older than a minute means unhealthy.
 const READY_FILE = process.env.WORKER_READY_FILE ?? "/tmp/worker-ready";
+const HEARTBEAT_EVERY_MS = 30_000;
 const CHECK_EVERY_MS = 10_000;
 const CONCURRENCY = 3;
 
@@ -82,6 +84,7 @@ worker.on("error", (error) => console.error("worker:", error.message));
 worker.on("failed", (job, error) => console.error(`job ${job?.id}: queue error: ${error.message}`));
 
 let checking = false;
+let lastCheckDoneAt = 0;
 async function check() {
   if (checking) return;
   checking = true;
@@ -91,18 +94,31 @@ async function check() {
     console.error("checker:", (error as Error).message);
   } finally {
     checking = false;
+    lastCheckDoneAt = Date.now();
   }
+}
+
+// Heartbeat: rewrite the file only while checker runs keep finishing. A worker
+// that is stuck (its checker never finishes) stops beating and turns unhealthy.
+async function heartbeat() {
+  if (Date.now() - lastCheckDoneAt > 2 * HEARTBEAT_EVERY_MS) {
+    console.error("worker: checker has not finished a run for a minute; not marking healthy");
+    return;
+  }
+  await writeFile(READY_FILE, new Date().toISOString()).catch((error) => console.error("heartbeat:", error.message));
 }
 
 await check();
 const checkTimer = setInterval(check, CHECK_EVERY_MS);
-await writeFile(READY_FILE, new Date().toISOString());
+await heartbeat();
+const heartbeatTimer = setInterval(heartbeat, HEARTBEAT_EVERY_MS);
 log("worker: ready");
 
 // On stop, do not wait for a running extraction: its lease runs out and the
 // checker puts it back (B1). Waiting could not finish it anyway.
 async function shutdown() {
   clearInterval(checkTimer);
+  clearInterval(heartbeatTimer);
   await rm(READY_FILE, { force: true });
   // Bounded, so a dead Redis cannot hold up the stop.
   await Promise.race([worker.close(true).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
