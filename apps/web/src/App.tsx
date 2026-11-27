@@ -1,22 +1,35 @@
 import { useEffect, useState } from "react";
-import { describeHealth, fetchHealth } from "./health";
+import { DocumentDetail } from "./components/DocumentDetail";
+import { DocumentList } from "./components/DocumentList";
+import { VersionView } from "./components/VersionView";
+import { usingSample } from "./data";
 
-// Placeholder page: shows the API's health. The review page replaces it later.
-export function App() {
-  const [line, setLine] = useState("Checking…");
-
+/** Pages live in the URL hash: #/, #/documents/:id, #/documents/:id/versions/:n. No router needed. */
+function useHash() {
+  const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
-    fetchHealth()
-      .then((health) => setLine(describeHealth(health)))
-      .catch(() => setLine("Not OK: the API did not answer"));
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
   }, []);
+  return hash;
+}
+
+export function App() {
+  const hash = useHash();
+  const match = /^#\/documents\/([^/]+)(?:\/versions\/(\d+))?$/.exec(hash);
+
+  let page = <DocumentList />;
+  if (match && match[2]) page = <VersionView key={hash} id={match[1]} n={Number(match[2])} />;
+  else if (match) page = <DocumentDetail key={match[1]} id={match[1]} />;
 
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
-      <h1>Document review</h1>
-      <p>
-        API health: <strong data-testid="health">{line}</strong>
-      </p>
+    <main>
+      <h1>
+        <a href="#/">Document review</a>
+        {usingSample && <span className="sample-flag">Sample data</span>}
+      </h1>
+      {page}
     </main>
   );
 }
