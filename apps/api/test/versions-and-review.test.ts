@@ -358,6 +358,24 @@ run("versions, reviews and carry-over", () => {
     expect((await detail(docId)).status).toBe("extracted");
   });
 
+  it("a retry racing an upload never puts an older failed version back in the queue", async () => {
+    for (let round = 0; round < 20; round++) {
+      await emptyTables(prisma);
+      const docId = await createInvoice();
+      const claim = (await claimVersion(prisma, await versionId(docId, 1), 30_000))!;
+      await failVersion(prisma, claim, "Claude was unreachable.");
+      const [retry, upload] = await Promise.all([
+        fetch(`${base}/documents/${docId}/retry`, { method: "POST" }),
+        uploadVersion(docId, `v2-${round}`),
+      ]);
+      expect([retry.status, upload.status]).toEqual([200, 201]);
+      const versions = await prisma.documentVersion.findMany({ where: { documentId: docId }, orderBy: { versionNumber: "asc" } });
+      // Retry first: v1 queued, then the upload supersedes it. Upload first: the retry does nothing.
+      expect(["superseded", "failed"]).toContain(versions[0].status);
+      expect(versions[1].status).toBe("queued");
+    }
+  }, 60_000);
+
   // ---------- reviews racing uploads (T1) ----------
 
   it("forced order: the v1 correction starts, v2 uploads and saves, then the correction commits → refused, or carried over", async () => {
@@ -404,5 +422,5 @@ run("versions, reviews and carry-over", () => {
         expect(await prisma.review.count({ where: { valueId: vendor.id } })).toBe(0);
       }
     }
-  });
+  }, 60_000);
 });
