@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
 export * from "@prisma/client";
+export { requeueFailedVersion } from "./retry.js";
 
 /** Make a Prisma client. Each app makes one and shares it. */
 export function createPrismaClient(): PrismaClient {

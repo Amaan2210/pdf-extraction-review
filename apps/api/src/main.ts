@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createPrismaClient, postgresReachable } from "@lomi/db";
+import { addExtractionJob, EXTRACTION_QUEUE, type ExtractionJob } from "@lomi/queue";
+import { Queue } from "bullmq";
 import { Redis } from "ioredis";
 import { createApp } from "./app.js";
 
@@ -22,7 +26,23 @@ async function redisReachable(): Promise<boolean> {
   }
 }
 
-const app = createApp({ postgresReachable: () => postgresReachable(prisma), redisReachable });
+const queue = new Queue<ExtractionJob>(EXTRACTION_QUEUE, { connection: redis });
+queue.on("error", (error) => console.error("queue:", error.message));
+
+// The types an upload may have: the keys of fixtures/expected-fields.json.
+const fixturesDir = process.env.FIXTURES_DIR ?? fileURLToPath(new URL("../../../fixtures", import.meta.url));
+const knownTypes = Object.keys(JSON.parse(readFileSync(`${fixturesDir}/expected-fields.json`, "utf8")));
+
+const app = createApp({
+  postgresReachable: () => postgresReachable(prisma),
+  redisReachable,
+  documents: {
+    prisma,
+    enqueue: (versionId) => addExtractionJob(queue, versionId),
+    knownTypes,
+    log: (line) => console.log(line),
+  },
+});
 const server = app.listen(port, () => console.log(`api: listening on ${port}`));
 
 async function shutdown() {

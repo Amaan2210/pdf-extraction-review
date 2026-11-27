@@ -16,6 +16,7 @@ COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/db/package.json packages/db/
 COPY packages/extraction/package.json packages/extraction/
+COPY packages/queue/package.json packages/queue/
 RUN pnpm install --frozen-lockfile
 
 COPY . .

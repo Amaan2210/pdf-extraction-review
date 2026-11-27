@@ -29,3 +29,11 @@ describe("sha256", () => {
     );
   });
 });
+
+describe("planSeed types", () => {
+  it("refuses a document type the database does not know", () => {
+    expect(() => planSeed([{ id: "x", type: "receipt", title: "X", versions: [{ version: 1, file: "x.pdf" }] }])).toThrow(
+      'unknown type "receipt"',
+    );
+  });
+});

@@ -13,7 +13,7 @@ const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
 /**
  * Wait until every check passes, trying again after a pause.
  * Throws after `attempts` tries so a container that can never connect exits
- * (and Docker restarts it) instead of hanging silently.
+ * with an error instead of hanging silently. Compose then starts it again.
  */
 export async function waitForServices(checks: Check[], options: WaitOptions): Promise<void> {
   const sleep = options.sleep ?? realSleep;

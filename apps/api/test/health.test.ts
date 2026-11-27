@@ -26,10 +26,10 @@ describe("GET /health", () => {
     });
   });
 
-  it("answers 503 and names Redis when Redis is down", async () => {
+  it("stays OK but names Redis when only Redis is down", async () => {
     expect(await getHealth({ postgresReachable: up, redisReachable: down })).toEqual({
-      status: 503,
-      body: { ok: false, postgres: true, redis: false },
+      status: 200,
+      body: { ok: true, postgres: true, redis: false },
     });
   });
 

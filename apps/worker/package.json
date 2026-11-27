@@ -9,7 +9,12 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@lomi/db": "workspace:*",
-    "ioredis": "6.1.0"
+    "@lomi/extraction": "workspace:*",
+    "@lomi/queue": "workspace:*",
+    "bullmq": "6.7.10",
+    "ioredis": "6.1.0",
+    "unpdf": "2.2.3"
   }
 }

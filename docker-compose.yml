@@ -7,6 +7,10 @@ services:
       POSTGRES_DB: lomi
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # Local only, for the database tests (TEST_DATABASE_URL). They use their
+    # own databases, never "lomi".
+    ports:
+      - "127.0.0.1:5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lomi -d lomi"]
       interval: 2s
@@ -25,6 +29,8 @@ services:
     build: { context: ., target: app }
     command: ["sh", "/app/docker/api-start.sh"]
     init: true
+    # Come back by itself if the process dies.
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
       REDIS_URL: redis://redis:6379
@@ -34,7 +40,8 @@ services:
       - "3000:3000"
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+      # Started, not healthy: the API runs without Redis (uploads wait as queued).
+      redis: { condition: service_started }
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 3s
@@ -46,6 +53,8 @@ services:
     build: { context: ., target: app }
     command: ["node", "/app/apps/worker/dist/main.js"]
     init: true
+    # Come back by itself if the process dies; the checker then recovers its work.
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
       REDIS_URL: redis://redis:6379
@@ -57,7 +66,8 @@ services:
       # The API runs migrations and the seed before it reports healthy.
       api: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "test", "-f", "/tmp/worker-ready"]
+      # Healthy while the worker's heartbeat file is less than a minute old.
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('fs').statSync('/tmp/worker-ready').mtimeMs < 60000 ? 0 : 1)"]
       interval: 3s
       timeout: 3s
       retries: 10

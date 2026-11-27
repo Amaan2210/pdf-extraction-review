@@ -177,7 +177,11 @@ export const VersionDetailReply = z.object({
 });
 export type VersionDetailReply = z.infer<typeof VersionDetailReply>;
 
-/** GET /health. 200 when both are reachable, 503 when either is not. */
+/**
+ * GET /health. `ok` (and 200) means Postgres is reachable, so the app works.
+ * `redis: false` with `ok: true` means extraction is paused until Redis is back.
+ * 503 when Postgres is unreachable.
+ */
 export const HealthReply = z.object({
   ok: z.boolean(),
   postgres: z.boolean(),

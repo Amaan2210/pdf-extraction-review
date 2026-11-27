@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { PrismaClient } from "@prisma/client";
+import { DocumentType, type PrismaClient } from "@prisma/client";
 
 export type Manifest = {
   id: string;
@@ -15,15 +15,20 @@ export type Manifest = {
   versions: { version: number; file: string }[];
 }[];
 
-export type SeedItem = { id: string; type: string; title: string; file: string };
+export type SeedItem = { id: string; type: DocumentType; title: string; file: string };
 
 /** Pick version 1 of each document. Later versions are left for upload. */
 export function planSeed(manifest: Manifest): SeedItem[] {
   return manifest.map((doc) => {
     const first = doc.versions.find((v) => v.version === 1);
     if (!first) throw new Error(`${doc.id} has no version 1 in the manifest`);
+    if (!isDocumentType(doc.type)) throw new Error(`${doc.id} has an unknown type "${doc.type}"`);
     return { id: doc.id, type: doc.type, title: doc.title, file: first.file };
   });
+}
+
+function isDocumentType(type: string): type is DocumentType {
+  return (Object.values(DocumentType) as string[]).includes(type);
 }
 
 export function sha256(bytes: Uint8Array): string {

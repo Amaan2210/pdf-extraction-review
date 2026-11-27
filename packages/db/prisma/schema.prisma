@@ -31,12 +31,28 @@ enum ReviewDecision {
   corrected
 }
 
+/// Document types: the keys of fixtures/expected-fields.json. A new type
+/// needs a value here (one migration) as well as its fields in that file.
+enum DocumentType {
+  invoice
+  lease
+  market_report
+}
+
+/// Field types used in fixtures/expected-fields.json.
+enum FieldType {
+  string
+  date
+  money
+  number
+  percent
+}
+
 /// One document, for example "Invoice — Meridian Office Supplies".
 model Document {
   /// Seeded documents keep the ids from fixtures/documents.json; uploads get a uuid.
   id        String   @id @default(uuid())
-  /// invoice | lease | market_report. Checked against the contracts on upload.
-  type      String
+  type      DocumentType
   title     String
   createdAt DateTime @default(now())
   /// The "one lock per document" column (T1). A review, a new-version upload and
@@ -87,8 +103,7 @@ model ExtractedValue {
   versionId String
   /// For example "total_amount", from fixtures/expected-fields.json.
   field     String
-  /// string | date | money | number | percent
-  fieldType String
+  fieldType FieldType
   /// What the LLM extracted, as text. Null for a gap.
   value     String?
   /// The passage as it stands in the version's text (B3). Null for a gap.
@@ -114,9 +129,11 @@ model Review {
   correctedValue String?
   note           String?
   /// Set when this review was copied from an earlier version's review (B4).
-  /// Null means the reviewer made it on this version. An explicit review
-  /// clears it (T4).
+  /// Kept for good as history, even after the reviewer acts on it again.
   carriedFromReviewId String?
+  /// True while the review is a carried-over copy. An explicit review on this
+  /// version sets it to false (T4); the link above stays.
+  carriedOver    Boolean        @default(false)
   reviewedAt     DateTime       @default(now())
 
   value       ExtractedValue @relation(fields: [valueId], references: [id])
@@ -140,6 +157,8 @@ model LlmTry {
   inputTokens  Int?
   outputTokens Int?
   durationMs   Int?
+  /// Time from the call to Claude's first piece of reply (C11).
+  firstPieceMs Int?
   startedAt    DateTime  @default(now())
   finishedAt   DateTime?
 
