@@ -11,6 +11,7 @@
   "dependencies": {
     "@lomi/contracts": "workspace:*",
     "@lomi/db": "workspace:*",
+    "@lomi/extraction": "workspace:*",
     "@lomi/queue": "workspace:*",
     "bullmq": "6.7.10",
     "express": "5.3.0",

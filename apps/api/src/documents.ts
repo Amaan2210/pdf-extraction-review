@@ -1,14 +1,21 @@
-// Document routes: upload, list, detail, retry.
+// Document routes: upload, new version, list, detail, progress, versions, retry.
 //
 // No route calls the LLM. An upload saves to Postgres, answers, and only then
 // adds the note to the queue, without waiting for it (B1, R3).
 
 import { createHash } from "node:crypto";
-import { CreateDocumentForm, IdParams, type ErrorReply } from "@lomi/contracts";
+import {
+  CreateDocumentForm,
+  IdParams,
+  VersionParams,
+  type ErrorReply,
+  type VersionDetailReply,
+  type VersionListReply,
+} from "@lomi/contracts";
 import { requeueFailedVersion, type PrismaClient } from "@lomi/db";
 import { Router, type ErrorRequestHandler, type Response } from "express";
 import multer from "multer";
-import { documentInclude, presentDocument } from "./present.js";
+import { documentInclude, presentDocument, presentVersionValues } from "./present.js";
 
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
@@ -23,7 +30,7 @@ export type DocumentDeps = {
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PDF_BYTES, files: 1 } });
 
-function fail(res: Response, status: number, error: string) {
+export function fail(res: Response, status: number, error: string) {
   const body: ErrorReply = { error };
   res.status(status).json(body);
 }
@@ -51,7 +58,7 @@ export function documentRoutes(deps: DocumentDeps): Router {
     }
     const file = req.file;
     if (!file) return fail(res, 400, 'Attach the PDF as the form field "file".');
-    if (!file.buffer.subarray(0, 5).equals(Buffer.from("%PDF-"))) return fail(res, 400, "The file is not a PDF.");
+    if (!isPdf(file)) return fail(res, 400, "The file is not a PDF.");
 
     const title = form.data.title ?? file.originalname.replace(/\.pdf$/i, "");
     // One save: the document and version 1, both or neither (step 1).
@@ -64,7 +71,7 @@ export function documentRoutes(deps: DocumentDeps): Router {
             versionNumber: 1,
             status: "queued",
             pdf: new Uint8Array(file.buffer),
-            fileHash: createHash("sha256").update(file.buffer).digest("hex"),
+            fileHash: hashOf(file.buffer),
           },
         },
       },
@@ -76,6 +83,45 @@ export function documentRoutes(deps: DocumentDeps): Router {
     addNote(row.versions[0].id);
   });
 
+  // A new version (B6, newest wins). One transaction: take the document lock,
+  // read the newest version, and then either do nothing (same file) or mark
+  // any earlier version still queued or extracting as superseded and add the
+  // next version number. The lock makes two uploads at once queue up, so they
+  // get different numbers.
+  router.post("/documents/:id/versions", upload.single("file"), async (req, res) => {
+    const { id } = IdParams.parse(req.params);
+    const file = req.file;
+    if (!file) return fail(res, 400, 'Attach the PDF as the form field "file".');
+    if (!isPdf(file)) return fail(res, 400, "The file is not a PDF.");
+    const fileHash = hashOf(file.buffer);
+
+    const outcome = await prisma.$transaction(async (tx) => {
+      const locked = await tx.document.updateMany({ where: { id }, data: { touchedAt: new Date() } });
+      if (locked.count === 0) return "missing" as const;
+      const newest = await tx.documentVersion.findFirstOrThrow({
+        where: { documentId: id },
+        orderBy: { versionNumber: "desc" },
+        select: { versionNumber: true, fileHash: true },
+      });
+      if (newest.fileHash === fileHash) return "same file" as const;
+      await tx.documentVersion.updateMany({
+        where: { documentId: id, status: { in: ["queued", "extracting"] } },
+        data: { status: "superseded", leaseExpiresAt: null },
+      });
+      const created = await tx.documentVersion.create({
+        data: { documentId: id, versionNumber: newest.versionNumber + 1, status: "queued", pdf: new Uint8Array(file.buffer), fileHash },
+        select: { id: true },
+      });
+      return created;
+    });
+
+    if (outcome === "missing") return fail(res, 404, "No document with this id.");
+    const reply = await loadDocument(id, false);
+    if (outcome === "same file") return res.status(200).json(reply);
+    res.status(201).json(reply);
+    addNote(outcome.id);
+  });
+
   router.get("/documents", async (_req, res) => {
     const rows = await prisma.document.findMany({ orderBy: { createdAt: "asc" }, include: documentInclude });
     res.json(rows.map((row) => presentDocument(row, false)));
@@ -85,6 +131,45 @@ export function documentRoutes(deps: DocumentDeps): Router {
     const { id } = IdParams.parse(req.params);
     const reply = await loadDocument(id, true);
     if (!reply) return fail(res, 404, "No document with this id.");
+    res.json(reply);
+  });
+
+  router.get("/documents/:id/progress", async (req, res) => {
+    const { id } = IdParams.parse(req.params);
+    const reply = await loadDocument(id, false);
+    if (!reply) return fail(res, 404, "No document with this id.");
+    res.json(reply.progress);
+  });
+
+  router.get("/documents/:id/versions", async (req, res) => {
+    const { id } = IdParams.parse(req.params);
+    const row = await prisma.document.findUnique({
+      where: { id },
+      select: { versions: { orderBy: { versionNumber: "asc" }, select: { versionNumber: true, status: true, createdAt: true } } },
+    });
+    if (!row) return fail(res, 404, "No document with this id.");
+    const reply: VersionListReply = row.versions.map((v) => ({
+      version: v.versionNumber,
+      status: v.status,
+      createdAt: v.createdAt.toISOString(),
+    }));
+    res.json(reply);
+  });
+
+  // One version, with its own values, reviews and parsed text (C6): an old
+  // version's quotes are always shown against that version's text.
+  router.get("/documents/:id/versions/:n", async (req, res) => {
+    const params = VersionParams.safeParse(req.params);
+    if (!params.success) return fail(res, 400, "The version number must be a whole number from 1.");
+    const { id, n } = params.data;
+    const row = await prisma.document.findUnique({ where: { id }, include: documentInclude });
+    const values = row && presentVersionValues(row, n);
+    if (!row || !values) return fail(res, 404, "No such document or version.");
+    const version = await prisma.documentVersion.findUniqueOrThrow({
+      where: { documentId_versionNumber: { documentId: id, versionNumber: n } },
+      select: { status: true, text: true },
+    });
+    const reply: VersionDetailReply = { version: n, status: version.status, values, text: version.text };
     res.json(reply);
   });
 
@@ -100,6 +185,14 @@ export function documentRoutes(deps: DocumentDeps): Router {
   });
 
   return router;
+}
+
+function isPdf(file: Express.Multer.File): boolean {
+  return file.buffer.subarray(0, 5).equals(Buffer.from("%PDF-"));
+}
+
+function hashOf(bytes: Buffer): string {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 /** Upload errors as clear 4xx replies, anything else as 500. */

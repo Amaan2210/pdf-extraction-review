@@ -42,6 +42,7 @@ const app = createApp({
     knownTypes,
     log: (line) => console.log(line),
   },
+  reviews: { prisma },
 });
 const server = app.listen(port, () => console.log(`api: listening on ${port}`));
 
