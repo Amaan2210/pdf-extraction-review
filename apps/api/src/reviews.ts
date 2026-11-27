@@ -18,6 +18,8 @@ export type ReviewDeps = {
   prisma: PrismaClient;
   /** Tests only: runs after the checks, before the transaction, so a test can force an order. */
   beforeSave?: () => Promise<void>;
+  /** Tests only: runs inside the transaction, after the lock and the newest-version check, before the write. */
+  beforeWrite?: () => Promise<void>;
 };
 
 export const OUT_OF_DATE =
@@ -69,6 +71,7 @@ export function reviewRoutes(deps: ReviewDeps): Router {
         select: { versionNumber: true },
       });
       if (newest.versionNumber !== versionNumber) return false;
+      await deps.beforeWrite?.();
       // An explicit review clears the carried-over mark and keeps the link to
       // the source review as history (T4).
       const fields = { decision, correctedValue, note, carriedOver: false, reviewedAt: new Date() };

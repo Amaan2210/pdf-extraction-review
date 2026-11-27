@@ -197,6 +197,8 @@ export function documentRoutes(deps: DocumentDeps): Router {
     const params = VersionParams.safeParse(req.params);
     if (!params.success) return fail(res, 400, "The version number must be a whole number from 1.");
     const { id, n } = params.data;
+    // The column is a 32-bit integer; a larger number cannot be a version.
+    if (n > 2_147_483_647) return fail(res, 404, "No such document or version.");
     const version = await prisma.documentVersion.findUnique({
       where: { documentId_versionNumber: { documentId: id, versionNumber: n } },
       select: { llmTries: { orderBy: { startedAt: "asc" } } },
@@ -246,6 +248,16 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof multer.MulterError) {
     if (error.code === "LIMIT_FILE_SIZE") return fail(res, 413, "The PDF is larger than 10 MB.");
     return fail(res, 400, `Upload refused: ${error.message}`);
+  }
+  // An upload cut off part-way (busboy's message; it carries no status).
+  if (error instanceof Error && error.message === "Unexpected end of form") {
+    return fail(res, 400, "The upload was cut off. Send the file again.");
+  }
+  // express.json() refusing a body: not JSON (400) or too large (413).
+  const status = (error as { status?: unknown } | null)?.status;
+  if (status === 413) return fail(res, 413, "The request is too large.");
+  if (typeof status === "number" && status >= 400 && status < 500) {
+    return fail(res, status, "The request could not be read. Send valid JSON.");
   }
   console.error("api:", error);
   fail(res, 500, "Something went wrong on the server.");

@@ -46,6 +46,8 @@ let notes: string[];
 /** When set, the review route waits on it after its checks and before its transaction. */
 let reviewGate: Promise<void> | null = null;
 let reviewReachedGate: () => void = () => {};
+/** When set, the review route runs it inside its transaction: after the lock and the check, before the write. */
+let insideReview: (() => Promise<void>) | null = null;
 
 /** A small fake PDF. Different `content` gives a different file hash. */
 function pdf(content: string): Blob {
@@ -71,6 +73,7 @@ run("versions, reviews and carry-over", () => {
           reviewReachedGate();
           await reviewGate;
         },
+        beforeWrite: async () => insideReview?.(),
       },
     });
     const server = app.listen(0);
@@ -86,6 +89,7 @@ run("versions, reviews and carry-over", () => {
     await emptyTables(prisma);
     notes = [];
     reviewGate = null;
+    insideReview = null;
   });
 
   // ---------- helpers ----------
@@ -402,6 +406,57 @@ run("versions, reviews and carry-over", () => {
       expect(await prisma.review.count({ where: { valueId: vendor.id } })).toBe(0);
       expect(v2Vendor.state).toBe("pending");
     }
+  });
+
+  it("the document lock: an upload that arrives while a review is being written waits for it, so the review is carried over", async () => {
+    const docId = await createInvoice();
+    await extract(docId, 1, V1, INVOICE_V1_TEXT);
+    const vendor = (await byField(docId)).vendor_name;
+
+    // The review holds the lock and has seen that v1 is the newest. Now the
+    // upload and the v2 save start. Without the lock they would finish here,
+    // and the review would then be written to v1 and be missing from v2.
+    let v2: Promise<void> | undefined;
+    let v2Done = false;
+    insideReview = async () => {
+      v2 = (async () => {
+        expect((await uploadVersion(docId, "v2")).status).toBe(201);
+        await extract(docId, 2, V2, INVOICE_V2_TEXT);
+        v2Done = true;
+      })();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(v2Done).toBe(false);
+    };
+    const res = await review(vendor.id, { decision: "correct", value: "Meridian Office Supplies, LLC" });
+    expect(res.status).toBe(200);
+    await v2;
+
+    expect((await byField(docId)).vendor_name).toMatchObject({
+      state: "carried_over",
+      valueInEffect: "Meridian Office Supplies, LLC",
+    });
+  });
+
+  it("bad requests get a 4xx, not a 500", async () => {
+    const docId = await createInvoice();
+    const json = { "content-type": "application/json" };
+    const notJson = await fetch(`${base}/values/x/review`, { method: "POST", headers: json, body: "{bad" });
+    expect(notJson.status).toBe(400);
+    const tooLarge = await fetch(`${base}/values/x/review`, {
+      method: "POST",
+      headers: json,
+      body: JSON.stringify({ decision: "correct", value: "a".repeat(150_000) }),
+    });
+    expect(tooLarge.status).toBe(413);
+    const cutOff = await fetch(`${base}/documents/${docId}/versions`, {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data; boundary=x" },
+      body: '--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\n\r\n%PDF',
+    });
+    expect(cutOff.status).toBe(400);
+    expect((await fetch(`${base}/documents/${docId}/versions/99999999999/runs`)).status).toBe(404);
+    expect((await fetch(`${base}/documents/${docId}/versions/99999999999`)).status).toBe(404);
+    expect((await uploadVersion(docId, "v2")).status).toBe(201); // the server is still fine
   });
 
   it("approvals racing uploads never land on a version that is no longer the newest, and are never lost", async () => {
