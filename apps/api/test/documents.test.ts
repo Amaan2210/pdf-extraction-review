@@ -156,4 +156,53 @@ run("document routes", () => {
     res = await fetch(`${base}/documents/nope/retry`, { method: "POST" });
     expect(res.status).toBe(404);
   });
+
+  it("GET /documents/:id/versions/:n/runs lists every Claude call, oldest first", async () => {
+    const doc = DocumentReply.parse(await (await upload({ type: "invoice" })).json());
+    const runsOf = (n: string | number) => fetch(`${base}/documents/${doc.id}/versions/${n}/runs`);
+
+    // No call yet.
+    expect(await (await runsOf(1)).json()).toEqual([]);
+
+    const version = await prisma.documentVersion.findFirstOrThrow({ where: { documentId: doc.id } });
+    const common = { versionId: version.id, model: "claude-opus-5-5", prompt: "the prompt" };
+    await prisma.llmTry.create({
+      data: { ...common, claimId: "a", startedAt: new Date("2026-11-27T10:00:00Z"), error: "The Anthropic API key was rejected." },
+    });
+    await prisma.llmTry.create({
+      data: {
+        ...common,
+        claimId: "b",
+        startedAt: new Date("2026-11-27T10:05:00Z"),
+        finishedAt: new Date("2026-11-27T10:05:04Z"),
+        rawReply: "{}",
+        stopReason: "end_turn",
+        inputTokens: 900,
+        outputTokens: 200,
+        durationMs: 4000,
+        firstPieceMs: 1200,
+      },
+    });
+
+    const runs = await (await runsOf(1)).json();
+    expect(runs).toEqual([
+      expect.objectContaining({ startedAt: "2026-11-27T10:00:00.000Z", error: "The Anthropic API key was rejected.", rawReply: null }),
+      expect.objectContaining({
+        model: "claude-opus-5-5",
+        prompt: "the prompt",
+        rawReply: "{}",
+        stopReason: "end_turn",
+        error: null,
+        inputTokens: 900,
+        outputTokens: 200,
+        durationMs: 4000,
+        firstPieceMs: 1200,
+        finishedAt: "2026-11-27T10:05:04.000Z",
+      }),
+    ]);
+
+    expect((await runsOf(2)).status).toBe(404);
+    expect((await fetch(`${base}/documents/nope/versions/1/runs`)).status).toBe(404);
+    expect((await runsOf(0)).status).toBe(400);
+  });
 });

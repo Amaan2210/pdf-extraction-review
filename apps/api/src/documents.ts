@@ -1,4 +1,4 @@
-// Document routes: upload, new version, list, detail, progress, versions, retry.
+// Document routes: upload, new version, list, detail, progress, versions, runs, retry.
 //
 // No route calls the LLM. An upload saves to Postgres, answers, and only then
 // adds the note to the queue, without waiting for it (B1, R3).
@@ -18,6 +18,24 @@ import multer from "multer";
 import { documentInclude, presentDocument, presentVersionValues } from "./present.js";
 
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
+/**
+ * One Claude call, as GET /documents/:id/versions/:n/runs returns it. Kept
+ * here, not in @lomi/contracts, because the page does not show runs.
+ */
+export type RunReply = {
+  model: string;
+  startedAt: string;
+  finishedAt: string | null;
+  durationMs: number | null;
+  firstPieceMs: number | null;
+  stopReason: string | null;
+  error: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  prompt: string;
+  rawReply: string | null;
+};
 
 export type DocumentDeps = {
   prisma: PrismaClient;
@@ -170,6 +188,33 @@ export function documentRoutes(deps: DocumentDeps): Router {
       select: { status: true, text: true },
     });
     const reply: VersionDetailReply = { version: n, status: version.status, values, text: version.text };
+    res.json(reply);
+  });
+
+  // Every Claude call for one version, oldest first (C9): model, error,
+  // prompt, raw reply, tokens and times. For checking what happened on a try.
+  router.get("/documents/:id/versions/:n/runs", async (req, res) => {
+    const params = VersionParams.safeParse(req.params);
+    if (!params.success) return fail(res, 400, "The version number must be a whole number from 1.");
+    const { id, n } = params.data;
+    const version = await prisma.documentVersion.findUnique({
+      where: { documentId_versionNumber: { documentId: id, versionNumber: n } },
+      select: { llmTries: { orderBy: { startedAt: "asc" } } },
+    });
+    if (!version) return fail(res, 404, "No such document or version.");
+    const reply: RunReply[] = version.llmTries.map((t) => ({
+      model: t.model,
+      startedAt: t.startedAt.toISOString(),
+      finishedAt: t.finishedAt?.toISOString() ?? null,
+      durationMs: t.durationMs,
+      firstPieceMs: t.firstPieceMs,
+      stopReason: t.stopReason,
+      error: t.error,
+      inputTokens: t.inputTokens,
+      outputTokens: t.outputTokens,
+      prompt: t.prompt,
+      rawReply: t.rawReply,
+    }));
     res.json(reply);
   });
 
