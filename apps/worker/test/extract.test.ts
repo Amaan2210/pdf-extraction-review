@@ -245,6 +245,19 @@ run("worker against Postgres", () => {
       expect(noted).toEqual([id]);
     });
 
+    it("Redis lost the job mid-extraction: one checker run puts it back and writes its note; the next worker finishes it once", async () => {
+      const id = await queuedInvoice();
+      await claimVersion(prisma, id, 1); // a worker claimed it, then died; FLUSHALL removed its job
+      await new Promise((r) => setTimeout(r, 20));
+      const noted: string[] = [];
+      const result = await runChecker(prisma, async (v) => void noted.push(v), () => {});
+      expect(result.requeued).toBe(1);
+      expect(noted).toEqual([id]); // the new note, written from Postgres
+      await extractVersion(deps(replyWith(GOOD_REPLY)), noted[0]);
+      expect(await version(id)).toMatchObject({ status: "extracted", tryCount: 2 });
+      expect(await values(id)).toHaveLength(5);
+    });
+
     it("a worker finishing between the lease running out and the checker's write: stays extracted", async () => {
       const id = await queuedInvoice();
       const claim = (await claimVersion(prisma, id, 1))!;
