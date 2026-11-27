@@ -54,13 +54,14 @@ const deps: ExtractDeps = {
 
 // A file left by an earlier run of this container must not count as ready.
 await rm(READY_FILE, { force: true });
-await waitForServices(
-  [
-    { name: "postgres", reachable: () => postgresReachable(prisma) },
-    { name: "redis", reachable: redisReachable },
-  ],
-  { attempts: 30, delayMs: 2000, log },
-);
+// Wait for Postgres only. The app runs without Redis: extraction pauses and
+// BullMQ reconnects by itself when Redis comes back.
+await waitForServices([{ name: "postgres", reachable: () => postgresReachable(prisma) }], {
+  attempts: 30,
+  delayMs: 2000,
+  log,
+});
+if (!(await redisReachable())) log("worker: Redis is down; extraction is paused until it comes back");
 log(`worker: model ${settings.model}, API key ${settings.apiKey ? "set" : "NOT set"}, pause ${settings.pauseMs} ms`);
 
 const queue = new Queue<ExtractionJob>(EXTRACTION_QUEUE, { connection: checkerRedis });
