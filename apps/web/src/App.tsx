@@ -1,22 +1,57 @@
 import { useEffect, useState } from "react";
+import { DocumentDetail } from "./components/DocumentDetail";
+import { DocumentList } from "./components/DocumentList";
+import { VersionView } from "./components/VersionView";
+import { usingSample } from "./data";
 import { describeHealth, fetchHealth } from "./health";
+import { POLL_EVENT } from "./usePoll";
 
-// Placeholder page: shows the API's health. The review page replaces it later.
-export function App() {
-  const [line, setLine] = useState("Checking…");
-
+/**
+ * Shown only when the API is not fully healthy: a warning if only Redis is down, an error otherwise.
+ * Checked when the page opens and again on every poll.
+ */
+function HealthBanner() {
+  const [problem, setProblem] = useState<{ text: string; warning: boolean } | null>(null);
   useEffect(() => {
-    fetchHealth()
-      .then((health) => setLine(describeHealth(health)))
-      .catch(() => setLine("Not OK: the API did not answer"));
+    const check = () =>
+      fetchHealth()
+        .then((h) => setProblem(h.ok && h.redis ? null : { text: describeHealth(h), warning: h.ok }))
+        .catch(() => setProblem({ text: "Not OK: the API did not answer", warning: false }));
+    check();
+    window.addEventListener(POLL_EVENT, check);
+    return () => window.removeEventListener(POLL_EVENT, check);
   }, []);
+  if (!problem) return null;
+  return <div className={`banner ${problem.warning ? "warn" : "error"}`}>{problem.text}</div>;
+}
+
+/** Pages live in the URL hash: #/, #/documents/:id, #/documents/:id/versions/:n. No router needed. */
+function useHash() {
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return hash;
+}
+
+export function App() {
+  const hash = useHash();
+  const match = /^#\/documents\/([^/]+)(?:\/versions\/(\d+))?$/.exec(hash);
+
+  let page = <DocumentList />;
+  if (match && match[2]) page = <VersionView key={hash} id={match[1]} n={Number(match[2])} />;
+  else if (match) page = <DocumentDetail key={match[1]} id={match[1]} />;
 
   return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
-      <h1>Document review</h1>
-      <p>
-        API health: <strong data-testid="health">{line}</strong>
-      </p>
+    <main>
+      <h1>
+        <a href="#/">Document review</a>
+        {usingSample && <span className="sample-flag">Sample data</span>}
+      </h1>
+      {!usingSample && <HealthBanner />}
+      {page}
     </main>
   );
 }

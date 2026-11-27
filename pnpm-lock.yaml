@@ -252,6 +252,9 @@ importers:
       '@lomi/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@lomi/extraction':
+        specifier: workspace:*
+        version: link:../../packages/extraction
       react:
         specifier: 19.3.1
         version: 19.3.1
