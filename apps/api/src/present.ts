@@ -33,7 +33,7 @@ function present(row: ValueRow): Value {
     decision: review.decision,
     correctedValue: review.correctedValue,
     note: review.note,
-    carriedOver: review.carriedFromReviewId !== null,
+    carriedOver: review.carriedOver,
     carriedFromVersion: review.carriedFrom?.value.version.versionNumber ?? null,
     reviewedAt: review.reviewedAt.toISOString(),
   };
@@ -45,7 +45,7 @@ function present(row: ValueRow): Value {
     quote: row.quote,
     gapKind: row.gapKind,
     gapReason: row.gapReason,
-    state: !review ? "pending" : review.carriedFromReviewId ? "carried_over" : review.decision,
+    state: !review ? "pending" : review.carriedOver ? "carried_over" : review.decision,
     // The value in effect: the correction if there is one, else the extracted value (B5).
     valueInEffect: review?.decision === "corrected" ? review.correctedValue : row.value,
     review: reviewReply,

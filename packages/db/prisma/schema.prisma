@@ -114,9 +114,11 @@ model Review {
   correctedValue String?
   note           String?
   /// Set when this review was copied from an earlier version's review (B4).
-  /// Null means the reviewer made it on this version. An explicit review
-  /// clears it (T4).
+  /// Kept for good as history, even after the reviewer acts on it again.
   carriedFromReviewId String?
+  /// True while the review is a carried-over copy. An explicit review on this
+  /// version sets it to false (T4); the link above stays.
+  carriedOver    Boolean        @default(false)
   reviewedAt     DateTime       @default(now())
 
   value       ExtractedValue @relation(fields: [valueId], references: [id])
