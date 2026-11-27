@@ -14,10 +14,20 @@ type Schema<T> = { parse(data: unknown): T };
 
 /** Call the API (the browser calls /api; nginx or the Vite proxy passes it on) and check the reply's shape. */
 async function call<T>(schema: Schema<T>, path: string, init?: RequestInit): Promise<{ body: T; status: number }> {
-  const res = await fetch(`/api${path}`, init);
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, init);
+  } catch (err) {
+    // nginx can cut the connection on a file over its own limit, before any reply arrives.
+    if (init?.body instanceof FormData) throw new Error("The upload did not go through. The file may be too large.", { cause: err });
+    throw err;
+  }
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const message = ErrorReply.safeParse(json).data?.error ?? `The server answered ${res.status}`;
+    // The API's own message comes first ("The PDF is larger than 10 MB."). nginx refuses a much
+    // larger file itself (413) with a reply that is not in the API's shape, so say it plainly here.
+    const fallback = res.status === 413 ? "That file is too large." : `The server answered ${res.status}`;
+    const message = ErrorReply.safeParse(json).data?.error ?? fallback;
     if (res.status === 409) throw new OutOfDateError(message);
     throw new Error(message);
   }
