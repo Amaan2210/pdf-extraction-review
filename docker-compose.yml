@@ -29,6 +29,8 @@ services:
     build: { context: ., target: app }
     command: ["sh", "/app/docker/api-start.sh"]
     init: true
+    # Come back by itself if the process dies.
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
       REDIS_URL: redis://redis:6379
@@ -50,6 +52,8 @@ services:
     build: { context: ., target: app }
     command: ["node", "/app/apps/worker/dist/main.js"]
     init: true
+    # Come back by itself if the process dies; the checker then recovers its work.
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
       REDIS_URL: redis://redis:6379

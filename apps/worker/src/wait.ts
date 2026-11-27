@@ -13,8 +13,7 @@ const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(reso
 /**
  * Wait until every check passes, trying again after a pause.
  * Throws after `attempts` tries so a container that can never connect exits
- * with an error instead of hanging silently. (Compose has no restart policy
- * yet, so it stays stopped.)
+ * with an error instead of hanging silently. Compose then starts it again.
  */
 export async function waitForServices(checks: Check[], options: WaitOptions): Promise<void> {
   const sleep = options.sleep ?? realSleep;
