@@ -80,6 +80,8 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
         </div>
       )}
 
+      {v.quote && <blockquote className="quote">“{v.quote}”</blockquote>}
+
       {review?.decision === "corrected" && (
         <div className="correction">
           <span className="label">{gap ? "Typed in" : "Correction"}</span>
@@ -87,8 +89,6 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
           {review.note && <span className="note">Note: {review.note}</span>}
         </div>
       )}
-
-      {v.quote && <blockquote className="quote">“{v.quote}”</blockquote>}
 
       {v.previous && (
         <div className="prior">
