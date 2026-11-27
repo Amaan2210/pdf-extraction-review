@@ -8,7 +8,6 @@ import type {
   DocumentType,
   FieldType,
   PriorValue,
-  Progress,
   Review,
   Value,
   VersionStatus,
@@ -16,6 +15,7 @@ import type {
 import { checkValue } from "@lomi/extraction";
 import { OutOfDateError, type DataSource } from "./source";
 import * as texts from "./sample-texts";
+import { progressOf } from "../progress";
 
 // ---------- Building blocks ----------
 
@@ -324,17 +324,6 @@ function find(id: string): SampleDoc {
   const doc = docs.find((d) => d.id === id);
   if (!doc) throw new Error("Document not found");
   return doc;
-}
-
-function progressOf(values: Value[]): Progress {
-  const count = (state: Value["state"]) => values.filter((v) => v.state === state).length;
-  return {
-    pending: count("pending"),
-    approved: count("approved"),
-    corrected: count("corrected"),
-    carriedOver: count("carried_over"),
-    total: values.length,
-  };
 }
 
 function toDocument(doc: SampleDoc): Document {

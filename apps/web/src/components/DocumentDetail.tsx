@@ -2,6 +2,7 @@ import type { DocumentDetailReply, Progress, ReviewRequest, VersionListReply } f
 import { useCallback, useEffect, useState } from "react";
 import { data, OutOfDateError } from "../data";
 import { statusLabel, typeLabel, when } from "../format";
+import { applyReview } from "../progress";
 import { inProgress, usePoll } from "../usePoll";
 import { ValueList } from "./ValueList";
 
@@ -96,16 +97,19 @@ export function DocumentDetail({ id }: { id: string }) {
   useEffect(reload, [reload]);
   usePoll(doc ? inProgress(doc.status) : false, reload);
 
+  /** The reply is the reviewed value: swap it in and count again. Reload only on a 409. */
   async function review(valueId: string, request: ReviewRequest) {
     try {
-      await data.review(valueId, request);
+      const updated = await data.review(valueId, request);
+      setDoc((d) => (d ? applyReview(d, updated) : d));
       setMessage(null);
     } catch (err) {
       // Other errors (such as a 400 on a bad correction) are shown in the value's own row.
       if (!(err instanceof OutOfDateError)) throw err;
+      // A newer version arrived, so every row changed: this is the one case for a full reload.
       setMessage("This document has a newer version, so that review was not saved. Showing the newest version now.");
+      await load();
     }
-    await load();
   }
 
   async function retry() {
