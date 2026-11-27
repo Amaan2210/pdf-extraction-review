@@ -1,7 +1,7 @@
 import type { GapKind, ReviewRequest, Value } from "@lomi/contracts";
 import { checkValue } from "@lomi/extraction";
 import { useState } from "react";
-import { describePrior, fieldLabel, showValue } from "../format";
+import { changedSince, describePrior, fieldLabel, showValue } from "../format";
 
 type Props = {
   value: Value;
@@ -47,6 +47,10 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
 
   const gap = v.gapKind !== null;
   const review = v.review;
+  const changedFrom = changedSince(v);
+  // Earlier values matter when the value changed, or when it still needs review.
+  // On an unchanged carried-over value they would only repeat it.
+  const showPrior = changedFrom !== null || v.state === "pending";
   // The same type check the API runs, so a bad value is caught before it is sent.
   const problem = newValue.trim() === "" ? null : checkValue(v.fieldType, newValue.trim());
 
@@ -76,7 +80,7 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
     <li className={`value-row state-${v.state}${selected ? " selected" : ""}`} data-state={v.state} onClick={onSelect}>
       <div className="row-head">
         <span className="field">{fieldLabel(v.field)}</span>
-        {v.previous && <span className="tag changed">Changed since v{v.previous.version}</span>}
+        {changedFrom !== null && <span className="tag changed">Changed since v{changedFrom}</span>}
         <span className={`tag state-${v.state}`}>{badge(v, editable)}</span>
       </div>
 
@@ -102,12 +106,12 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
         </div>
       )}
 
-      {v.previous && (
+      {showPrior && v.previous && (
         <div className="prior">
           <span className="label">Version {v.previous.version} had</span> {describePrior(v.previous, v.fieldType)}
         </div>
       )}
-      {v.lastReviewed && (
+      {showPrior && v.lastReviewed && (
         <div className="prior">
           <span className="label">Last signed off (v{v.lastReviewed.version})</span>{" "}
           {describePrior(v.lastReviewed, v.fieldType)}

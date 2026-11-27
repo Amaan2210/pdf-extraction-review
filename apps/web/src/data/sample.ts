@@ -186,10 +186,10 @@ function buildDocs(): SampleDoc[] {
     version(invoice, 2, "extracted", at(27, 9), {
       text: texts.invoiceV2,
       seeds: [
-        { ...invoiceSeeds[0], review: carried(r1, 1) },
-        { ...invoiceSeeds[1], review: carried(r1, 1) },
+        { ...invoiceSeeds[0], review: carried(r1, 1), previous: prior("invoice_number") },
+        { ...invoiceSeeds[1], review: carried(r1, 1), previous: prior("issue_date") },
         { field: "due_date", fieldType: "date", value: "2025-11-13", quote: "Due Date: 2025-11-13", previous: prior("due_date") },
-        { ...invoiceSeeds[3], review: carried(vendorFix, 1) },
+        { ...invoiceSeeds[3], review: carried(vendorFix, 1), previous: prior("vendor_name") },
         { field: "total_amount", fieldType: "money", value: "6126.45", quote: "Total Due: $6,126.45", previous: prior("total_amount") },
       ],
     }),
@@ -209,7 +209,7 @@ function buildDocs(): SampleDoc[] {
       seeds: v2Lease.map((s, i) =>
         s.field === "monthly_rent"
           ? { ...s, previous: { version: 1, value: v1Lease[i].value!, quote: v1Lease[i].quote!, review: l1 } }
-          : { ...s, review: carried(l1, 1) },
+          : { ...s, review: carried(l1, 1), previous: { version: 1, value: v1Lease[i].value!, quote: v1Lease[i].quote!, review: l1 } },
       ),
     }),
     version(leaseDoc, 3, "extracted", at(27, 8), {
@@ -221,7 +221,11 @@ function buildDocs(): SampleDoc[] {
               previous: { version: 2, value: v2Lease[i].value!, quote: v2Lease[i].quote!, review: null },
               lastReviewed: { version: 1, value: v1Lease[i].value!, quote: v1Lease[i].quote!, review: l1 },
             }
-          : { ...s, review: carried(l1, 1) },
+          : {
+              ...s,
+              review: carried(l1, 1),
+              previous: { version: 2, value: v2Lease[i].value!, quote: v2Lease[i].quote!, review: carried(l1, 1) },
+            },
       ),
     }),
   ];
@@ -347,7 +351,7 @@ function toDocument(doc: SampleDoc): Document {
   };
 }
 
-/** The sample's stand-in for B4: carry over reviewed values, mark the rest pending with `previous`. */
+/** The sample's stand-in for B4: carry over reviewed values, mark the rest pending. Like the API, every value gets `previous`. */
 function carryOver(doc: SampleDoc, n: number): Result {
   const before = [...doc.versions].reverse().find((v) => v.version < n && v.status === "extracted");
   if (!before) return finishWith[doc.id] ?? templates[doc.type];
@@ -355,7 +359,12 @@ function carryOver(doc: SampleDoc, n: number): Result {
     text: before.text ?? "",
     seeds: before.values.map((v) =>
       v.review
-        ? { ...v, review: carried(v.review, v.review.carriedFromVersion ?? before.version), previous: null, lastReviewed: null }
+        ? {
+            ...v,
+            review: carried(v.review, v.review.carriedFromVersion ?? before.version),
+            previous: { version: before.version, value: v.value, quote: v.quote, review: v.review },
+            lastReviewed: null,
+          }
         : { ...v, previous: { version: before.version, value: v.value, quote: v.quote, review: null }, lastReviewed: null },
     ),
   };

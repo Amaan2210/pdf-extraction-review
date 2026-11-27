@@ -1,4 +1,5 @@
-import type { DocumentStatus, DocumentType, FieldType, PriorValue, Review, VersionStatus } from "@lomi/contracts";
+import type { DocumentStatus, DocumentType, FieldType, PriorValue, Review, Value, VersionStatus } from "@lomi/contracts";
+import { standardForm } from "@lomi/extraction";
 
 // Plain words for what the API sends.
 
@@ -48,6 +49,25 @@ export function describeReview(review: Review | null, type: FieldType): string {
 export function describePrior(prior: PriorValue, type: FieldType): string {
   const value = prior.value === null ? "no value" : showValue(prior.value, type);
   return `${value} (${describeReview(prior.review, type)})`;
+}
+
+/** Equal after standard form (B4); text ignores capitals (S5). A gap (null) equals only another gap. */
+export function sameValue(type: FieldType, a: string | null, b: string | null): boolean {
+  if (a === null || b === null) return a === b;
+  const sa = standardForm(type, a) ?? a;
+  const sb = standardForm(type, b) ?? b;
+  return type === "string" ? sa.toLowerCase() === sb.toLowerCase() : sa === sb;
+}
+
+/**
+ * The earlier version this value differs from, or null if it matches them.
+ * The API fills `previous` on every value that has an earlier version, changed or not,
+ * so the page decides "changed" itself.
+ */
+export function changedSince(v: Value): number | null {
+  if (v.previous && !sameValue(v.fieldType, v.value, v.previous.value)) return v.previous.version;
+  if (v.lastReviewed && !sameValue(v.fieldType, v.value, v.lastReviewed.value)) return v.lastReviewed.version;
+  return null;
 }
 
 export const when = (iso: string) =>

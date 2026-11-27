@@ -111,6 +111,31 @@ describe("ValueRow", () => {
     expect(text).toContain("Last signed off (v1) $2,350.00 (approved)");
   });
 
+  it("unchanged carried-over value: no 'Changed' tag and no repeat of the earlier value", () => {
+    const text = render(
+      value({
+        state: "carried_over",
+        review: review({ carriedOver: true, carriedFromVersion: 1 }),
+        previous: { version: 1, value: "$5,230.29", quote: "Total Due: $5,230.29", review: review({}) },
+      }),
+    );
+    expect(text).not.toContain("Changed");
+    expect(text).not.toContain("Version 1 had");
+  });
+
+  it("text that differs only in capitals is not a change", () => {
+    const text = render(
+      value({
+        field: "vendor_name",
+        fieldType: "string",
+        value: "Meridian Office Supplies LLC",
+        previous: { version: 1, value: "MERIDIAN OFFICE SUPPLIES LLC", quote: null, review: null },
+      }),
+    );
+    expect(text).not.toContain("Changed");
+    expect(text).toContain("Version 1 had"); // still shown: the value needs review
+  });
+
   it("read-only: no actions on an old version", () => {
     const text = render(value({}), false);
     expect(text).toContain("Not reviewed");
