@@ -12,10 +12,16 @@ export function ProgressLine({ p }: { p: Progress }) {
   return (
     <div className="progress-line">
       {p.pending > 0 ? <strong className="todo">{p.pending} to review</strong> : <strong className="done">All reviewed</strong>}
-      <span>{p.carriedOver} carried over</span>
-      <span>{p.corrected} corrected</span>
-      <span>{p.approved} approved</span>
-      <span className="muted">{p.total} values</span>
+      {/* How much is reviewed. The counts below say the same in words. */}
+      <span className="bar" aria-hidden="true">
+        <span style={{ width: `${p.total === 0 ? 0 : ((p.total - p.pending) / p.total) * 100}%` }} />
+      </span>
+      <div className="progress-counts">
+        <span>{p.carriedOver} carried over</span>
+        <span>{p.corrected} corrected</span>
+        <span>{p.approved} approved</span>
+        <span className="muted">{p.total} values</span>
+      </div>
     </div>
   );
 }
@@ -44,10 +50,10 @@ function NewVersion({ id, onDone }: { id: string; onDone: (message: string) => v
   }
 
   return (
-    <form className="upload" onSubmit={submit}>
+    <form className="card upload" onSubmit={submit}>
       <strong>Upload a new version</strong>
       <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
-      <button type="submit" disabled={!file || busy}>
+      <button type="submit" className="primary" disabled={!file || busy}>
         {busy ? "Uploading…" : "Upload"}
       </button>
     </form>
@@ -56,7 +62,7 @@ function NewVersion({ id, onDone }: { id: string; onDone: (message: string) => v
 
 export function VersionHistory({ id, versions, current }: { id: string; versions: VersionListReply; current: number }) {
   return (
-    <div className="history">
+    <div className="card history">
       <strong>Versions</strong>
       <ul>
         {[...versions].reverse().map((v) => (
@@ -123,48 +129,63 @@ export function DocumentDetail({ id }: { id: string }) {
     reload();
   }
 
-  if (!doc) return <p>{message ?? "Loading…"}</p>;
+  if (!doc) return <p className="loading">{message ?? "Loading…"}</p>;
+
+  const notice = message && <div className="banner warn">{message}</div>;
+  // Things about the file, not about its values. They sit under the document when it is shown.
+  const fileBoxes = (
+    <>
+      <VersionHistory id={id} versions={versions} current={doc.currentVersion} />
+      <NewVersion
+        id={id}
+        onDone={(m) => {
+          setMessage(m);
+          reload();
+        }}
+      />
+    </>
+  );
 
   return (
     <>
-      <a href="#/">← All documents</a>
-      <h2>{doc.title}</h2>
-      <div className="meta">
-        {typeLabel[doc.type]} · version {doc.currentVersion} ·{" "}
-        <span className={`status status-${doc.status}`}>{statusLabel[doc.status]}</span>
+      <div className="doc-head">
+        <div className="doc-head-main">
+          <a className="back" href="#/">
+            ← All documents
+          </a>
+          <h2>{doc.title}</h2>
+          <div className="meta">
+            {typeLabel[doc.type]} · version {doc.currentVersion} ·{" "}
+            <span className={`status status-${doc.status}`}>{statusLabel[doc.status]}</span>
+          </div>
+        </div>
+        {doc.status === "extracted" && <ProgressLine p={doc.progress} />}
       </div>
 
-      {message && <div className="banner warn">{message}</div>}
-
-      {doc.status === "failed" && (
-        <div className="banner error">
-          Extraction failed: {doc.failureReason ?? "no reason given"}
-          <button onClick={retry}>Retry</button>
+      {doc.status === "extracted" ? (
+        <ValueList values={doc.values} text={text} onReview={review} top={notice} aside={fileBoxes} />
+      ) : (
+        <div className="wrap">
+          {notice}
+          {doc.status === "failed" && (
+            <div className="banner error state">
+              <span>Extraction failed: {doc.failureReason ?? "no reason given"}</span>
+              <button className="primary" onClick={retry}>
+                Retry
+              </button>
+            </div>
+          )}
+          {inProgress(doc.status) && (
+            <div className="banner info state">
+              <span className="spin" aria-hidden="true" />
+              <span>
+                {statusLabel[doc.status]} version {doc.currentVersion}. This page updates by itself.
+              </span>
+            </div>
+          )}
+          <div className="side-by-side">{fileBoxes}</div>
         </div>
       )}
-      {inProgress(doc.status) && (
-        <div className="banner info">
-          {statusLabel[doc.status]} version {doc.currentVersion}. This page updates by itself.
-        </div>
-      )}
-
-      {doc.status === "extracted" && (
-        <>
-          <ProgressLine p={doc.progress} />
-          <ValueList values={doc.values} text={text} onReview={review} />
-        </>
-      )}
-
-      <div className="side-by-side">
-        <VersionHistory id={id} versions={versions} current={doc.currentVersion} />
-        <NewVersion
-          id={id}
-          onDone={(m) => {
-            setMessage(m);
-            reload();
-          }}
-        />
-      </div>
     </>
   );
 }

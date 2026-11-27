@@ -1,5 +1,5 @@
 import type { ReviewRequest, Value } from "@lomi/contracts";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { DocumentText } from "./DocumentText";
 import { ValueRow } from "./ValueRow";
 
@@ -8,35 +8,79 @@ const order: Record<Value["state"], number> = { pending: 0, carried_over: 1, cor
 
 export const sortValues = (values: Value[]) => [...values].sort((a, b) => order[a.state] - order[b.state]);
 
-/** The values of one version beside the document text. Shared by the current and the read-only views. */
+/**
+ * The value shown as selected: the one the reviewer clicked, else the first in the list,
+ * so the document opens with a passage already highlighted.
+ */
+export function selectedValue(values: Value[], pickedId: string | null): Value | null {
+  return values.find((v) => v.id === pickedId) ?? sortValues(values)[0] ?? null;
+}
+
+/**
+ * One version as a split screen: its values as a form, beside the document text as a sheet of paper.
+ * Shared by the current and the read-only views.
+ */
 export function ValueList({
   values,
   text,
   onReview,
+  top,
+  aside,
 }: {
   values: Value[];
   text: string | null;
   /** Leave out for a read-only version. */
   onReview?: (valueId: string, request: ReviewRequest) => Promise<void>;
+  /** Shown above the values: messages for this version. */
+  top?: ReactNode;
+  /** Shown under the document: things about the file, such as its versions. */
+  aside?: ReactNode;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = values.find((v) => v.id === selectedId) ?? null;
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const picked = values.some((v) => v.id === pickedId);
+  const selected = selectedValue(values, pickedId);
+  const editable = onReview !== undefined;
+
+  const sorted = sortValues(values);
+  const waiting = sorted.filter((v) => v.state === "pending");
+  const reviewed = sorted.filter((v) => v.state !== "pending");
+
+  const rows = (list: Value[]) => (
+    <ul className="values">
+      {list.map((v) => (
+        <ValueRow
+          key={v.id}
+          value={v}
+          editable={editable}
+          selected={v.id === selected?.id}
+          onSelect={() => setPickedId(v.id)}
+          onReview={onReview && ((request) => onReview(v.id, request))}
+        />
+      ))}
+    </ul>
+  );
 
   return (
-    <div className="columns">
-      <ul className="values">
-        {sortValues(values).map((v) => (
-          <ValueRow
-            key={v.id}
-            value={v}
-            editable={onReview !== undefined}
-            selected={v.id === selectedId}
-            onSelect={() => setSelectedId(v.id)}
-            onReview={onReview && ((request) => onReview(v.id, request))}
-          />
-        ))}
-      </ul>
-      <DocumentText text={text} quote={selected?.quote ?? null} />
+    <div className="split">
+      <div className="form">
+        {top}
+        {editable ? (
+          <>
+            {waiting.length > 0 && <h3>Waiting for you</h3>}
+            {waiting.length > 0 && rows(waiting)}
+            {reviewed.length > 0 && <h3>Already reviewed</h3>}
+            {reviewed.length > 0 && rows(reviewed)}
+          </>
+        ) : (
+          rows(sorted)
+        )}
+      </div>
+      <aside className="desk">
+        <div className="desk-in">
+          <DocumentText text={text} quote={selected?.quote ?? null} scrollToQuote={picked} />
+          {aside}
+        </div>
+      </aside>
     </div>
   );
 }

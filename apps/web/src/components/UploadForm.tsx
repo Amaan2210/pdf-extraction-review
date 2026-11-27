@@ -31,7 +31,7 @@ export function UploadForm({ onUploaded }: { onUploaded: () => void }) {
   }
 
   return (
-    <form className="upload" onSubmit={submit}>
+    <form className="card upload" onSubmit={submit}>
       <strong>Upload a document</strong>
       <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
       <select value={type} onChange={(e) => setType(e.target.value as DocumentType)}>
@@ -42,7 +42,7 @@ export function UploadForm({ onUploaded }: { onUploaded: () => void }) {
         ))}
       </select>
       <input placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <button type="submit" disabled={!file || busy}>
+      <button type="submit" className="primary" disabled={!file || busy}>
         {busy ? "Uploading…" : "Upload"}
       </button>
       {error && <span className="error">{error}</span>}

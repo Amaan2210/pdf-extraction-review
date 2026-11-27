@@ -84,3 +84,31 @@ export function findQuote(text: string, quote: string): { start: number; end: nu
   const match = new RegExp(pattern).exec(text);
   return match ? { start: match.index, end: match.index + match[0].length } : null;
 }
+
+export type Range = { start: number; end: number };
+
+/**
+ * Every place a search text appears in the document text. Capitals are ignored, and any run
+ * of spaces or line breaks counts as one, as in `findQuote`.
+ */
+export function findAll(text: string, query: string): Range[] {
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const pattern = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+  return [...text.matchAll(new RegExp(pattern, "gi"))].map((m) => ({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }));
+}
+
+export type Piece = { text: string; quote: boolean; hit: boolean };
+
+/** Cut the document text into pieces, each marked as part of the chosen quote, of a search match, both or neither. */
+export function pieces(text: string, quote: Range | null, hits: Range[]): Piece[] {
+  const ranges = quote ? [quote, ...hits] : hits;
+  const cuts = [...new Set([0, text.length, ...ranges.flatMap((r) => [r.start, r.end])])].sort((a, b) => a - b);
+  const inside = (r: Range, a: number, b: number) => a >= r.start && b <= r.end;
+  const out: Piece[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [a, b] = [cuts[i], cuts[i + 1]];
+    out.push({ text: text.slice(a, b), quote: quote !== null && inside(quote, a, b), hit: hits.some((h) => inside(h, a, b)) });
+  }
+  return out;
+}

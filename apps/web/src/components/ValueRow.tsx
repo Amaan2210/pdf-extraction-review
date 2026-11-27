@@ -36,7 +36,7 @@ function badge(v: Value, editable: boolean): string {
   }
 }
 
-/** One extracted value: what the LLM found, its quote, the review, and what earlier versions had. */
+/** One extracted value as a form field: what the LLM found, its quote, the review, and what earlier versions had. */
 export function ValueRow({ value: v, editable, selected, onSelect, onReview }: Props) {
   const [correcting, setCorrecting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,6 +53,8 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
   const showPrior = changedFrom !== null || v.state === "pending";
   // The same type check the API runs, so a bad value is caught before it is sent.
   const problem = newValue.trim() === "" ? null : checkValue(v.fieldType, newValue.trim());
+  // Still waiting for this reviewer: shown as a big box. Everything else is a short one.
+  const todo = editable && v.state === "pending";
 
   async function send(request: ReviewRequest) {
     if (!onReview) return;
@@ -77,29 +79,37 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
   }
 
   return (
-    <li className={`value-row state-${v.state}${selected ? " selected" : ""}`} data-state={v.state} onClick={onSelect}>
+    <li
+      className={`value-row state-${v.state}${todo ? " waiting" : ""}${selected ? " selected" : ""}`}
+      data-state={v.state}
+      onClick={onSelect}
+    >
       <div className="row-head">
         <span className="field">{fieldLabel(v.field)}</span>
         {changedFrom !== null && <span className="tag changed">Changed since v{changedFrom}</span>}
-        <span className={`tag state-${v.state}`}>{badge(v, editable)}</span>
+        <span className={`tag state-${v.state}${editable ? "" : " readonly"}`}>{badge(v, editable)}</span>
       </div>
 
       {gap ? (
-        <div className="gap">
-          <strong>{gapText[v.gapKind!]}</strong>
-          {v.gapReason && <span className="reason"> · {v.gapReason}</span>}
-        </div>
+        <>
+          <div className="vbox gap">
+            <strong>{gapText[v.gapKind!]}</strong>
+            {v.gapReason && <span className="reason"> · {v.gapReason}</span>}
+          </div>
+          {v.quote && <blockquote className="quote">“{v.quote}”</blockquote>}
+        </>
       ) : (
-        <div className="extracted">
-          <span className="label">From the LLM</span>
-          <span className="value">{showValue(v.value ?? "", v.fieldType)}</span>
+        <div className="pair">
+          <div className="vbox extracted">
+            <span className="label">From the LLM</span>
+            <span className="value">{showValue(v.value ?? "", v.fieldType)}</span>
+          </div>
+          {v.quote && <blockquote className="quote">“{v.quote}”</blockquote>}
         </div>
       )}
 
-      {v.quote && <blockquote className="quote">“{v.quote}”</blockquote>}
-
       {review?.decision === "corrected" && (
-        <div className="correction">
+        <div className="vbox correction">
           <span className="label">{gap ? "Typed in" : "Correction"}</span>
           <span className="value">{showValue(review.correctedValue ?? "", v.fieldType)}</span>
           {review.note && <span className="note">Note: {review.note}</span>}
@@ -120,7 +130,11 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
 
       {editable && !correcting && (
         <div className="actions">
-          <button disabled={busy || v.state === "approved"} onClick={() => send({ decision: "approve" })}>
+          <button
+            className={todo ? "primary" : undefined}
+            disabled={busy || v.state === "approved"}
+            onClick={() => send({ decision: "approve" })}
+          >
             {gap ? "Confirm missing" : "Approve"}
           </button>
           <button disabled={busy} onClick={openCorrection}>
@@ -139,13 +153,19 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
         >
           <label>
             Correct value
-            <input value={newValue} onChange={(e) => setNewValue(e.target.value)} autoFocus required />
+            <input
+              className={problem ? "bad" : undefined}
+              value={newValue}
+              onChange={(e) => setNewValue(e.target.value)}
+              autoFocus
+              required
+            />
           </label>
           <label>
             Note (optional)
             <input value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <button type="submit" disabled={busy || newValue.trim() === "" || problem !== null}>
+          <button type="submit" className="primary" disabled={busy || newValue.trim() === "" || problem !== null}>
             Save correction
           </button>
           <button type="button" onClick={() => setCorrecting(false)}>
@@ -153,8 +173,8 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
           </button>
         </form>
       )}
-      {editable && correcting && problem && <div className="error">{problem}</div>}
-      {editable && error && <div className="error">{error}</div>}
+      {editable && correcting && problem && <div className="row-error error">{problem}</div>}
+      {editable && error && <div className="row-error error">{error}</div>}
     </li>
   );
 }

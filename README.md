@@ -15,10 +15,10 @@ Open http://localhost:8080. Start-up runs the migrations and loads version 1 of 
 
 What to click first:
 
-1. **Invoice — Meridian Office Supplies.** Each value sits beside its quote. Click a value to see its quote highlighted in the document text.
+1. **Invoice — Meridian Office Supplies.** The document text is on the left, its values on the right, each beside its quote. The first value's quote is already highlighted in the text. Click another value to see its quote.
 2. Approve some values. Correct one, with a note.
-3. Under **Upload a new version**, pick `fixtures/documents/invoice-001.v2.pdf`. Once it has extracted, the page shows **2 to review · 3 carried over**. The two changed values show what version 1 had, and its review.
-4. **Market report.** "Median household income" is a gap: "Not in the document", with Claude's reason.
+3. Under the document text, in **Upload a new version**, pick `fixtures/documents/invoice-001.v2.pdf`. Once it has extracted, the top right shows **2 to review** and **3 carried over**. The two changed values sit under **Waiting for you** and show what version 1 had, and its review.
+4. **Market report.** "Median household income" is a gap: "Not in the document", with Claude's reason. To check a gap yourself, click the search button above the document text and type the value.
 
 No key in `.env`? The documents fail with "No Anthropic API key is set" and a Retry button. Add the key, run `docker compose up -d --force-recreate worker`, then click Retry.
 

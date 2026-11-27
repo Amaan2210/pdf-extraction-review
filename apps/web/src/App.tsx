@@ -22,7 +22,11 @@ function HealthBanner() {
     return () => window.removeEventListener(POLL_EVENT, check);
   }, []);
   if (!problem) return null;
-  return <div className={`banner ${problem.warning ? "warn" : "error"}`}>{problem.text}</div>;
+  return (
+    <div className="health">
+      <div className={`banner ${problem.warning ? "warn" : "error"}`}>{problem.text}</div>
+    </div>
+  );
 }
 
 /** Pages live in the URL hash: #/, #/documents/:id, #/documents/:id/versions/:n. No router needed. */
@@ -45,13 +49,17 @@ export function App() {
   else if (match) page = <DocumentDetail key={match[1]} id={match[1]} />;
 
   return (
-    <main>
-      <h1>
-        <a href="#/">Document review</a>
-        {usingSample && <span className="sample-flag">Sample data</span>}
-      </h1>
+    <>
+      <header className="top">
+        <div className="top-in">
+          <a className="app-name" href="#/">
+            Document review
+          </a>
+          {usingSample && <span className="sample-flag">Sample data</span>}
+        </div>
+      </header>
       {!usingSample && <HealthBanner />}
-      {page}
-    </main>
+      <main>{page}</main>
+    </>
   );
 }

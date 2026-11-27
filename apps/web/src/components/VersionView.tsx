@@ -22,21 +22,34 @@ export function VersionView({ id, n }: { id: string; n: number }) {
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load this version"));
   }, [id, n]);
 
-  if (!doc || !version) return <p>{error ?? "Loading…"}</p>;
+  if (!doc || !version) return <p className="loading">{error ?? "Loading…"}</p>;
+
+  const notice = (
+    <div className="banner info">
+      Version {n} · {statusLabel[version.status]} · read-only. Reviews are made on the current version.
+    </div>
+  );
+  const history = <VersionHistory id={id} versions={versions} current={doc.currentVersion} />;
 
   return (
     <>
-      <a href={`#/documents/${id}`}>← Back to the current version (v{doc.currentVersion})</a>
-      <h2>{doc.title}</h2>
-      <div className="banner info">
-        Version {n} · {statusLabel[version.status]} · read-only. Reviews are made on the current version.
+      <div className="doc-head">
+        <div className="doc-head-main">
+          <a className="back" href={`#/documents/${id}`}>
+            ← Back to the current version (v{doc.currentVersion})
+          </a>
+          <h2>{doc.title}</h2>
+        </div>
       </div>
       {version.values.length > 0 ? (
-        <ValueList values={version.values} text={version.text} />
+        <ValueList values={version.values} text={version.text} top={notice} aside={history} />
       ) : (
-        <p className="muted">This version has no values.</p>
+        <div className="wrap">
+          {notice}
+          <p className="muted">This version has no values.</p>
+          <div className="side-by-side">{history}</div>
+        </div>
       )}
-      <VersionHistory id={id} versions={versions} current={doc.currentVersion} />
     </>
   );
 }
