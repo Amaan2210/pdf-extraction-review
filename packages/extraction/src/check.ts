@@ -1,12 +1,13 @@
 // Does a value fit its field type? Used on a reviewer's correction before it
-// is saved, by the API and the review page alike.
+// is saved, and on each value Claude extracts.
 //
 // Builds on the standard form (B4): a value that cannot be put in standard
 // form does not fit. Money also allows at most 2 decimals, and a number must
-// be whole.
+// be whole. A slash date that could be read two ways does not fit either,
+// and the reason names both readings.
 
 import type { FieldType } from "./fields.js";
-import { standardForm } from "./standard.js";
+import { dateReadings, standardForm } from "./standard.js";
 
 const REASONS: Record<FieldType, string> = {
   string: "The value is empty.",
@@ -18,9 +19,26 @@ const REASONS: Record<FieldType, string> = {
 
 /** Null when the value fits its type; otherwise the reason, in plain words. */
 export function checkValue(type: FieldType, value: string): string | null {
+  if (type === "date") {
+    const readings = dateReadings(value);
+    if (readings.length > 1) {
+      return `The date could be ${readings.map(longDate).join(" or ")}. Write it as YYYY-MM-DD.`;
+    }
+  }
   const standard = standardForm(type, value);
   if (standard === null) return REASONS[type];
   if (type === "money" && /\.\d{3,}$/.test(standard)) return REASONS.money;
   if (type === "number" && !/^-?\d+$/.test(standard)) return REASONS.number;
   return null;
+}
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** "2025-04-03" → "3 April 2025" */
+function longDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTH_NAMES[m - 1]} ${y}`;
 }

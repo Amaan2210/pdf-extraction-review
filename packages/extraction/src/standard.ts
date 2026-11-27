@@ -36,23 +36,49 @@ function standardNumber(v: string): string | null {
   return String(Number(plain));
 }
 
-/** "2025-09-14", "March 1, 2025" or "1 March 2025" → "2025-03-01". Anything else → null. */
+/** A date in standard form, or null when there is no reading or more than one. */
 function standardDate(v: string): string | null {
-  let y: number, m: number, d: number;
+  const readings = dateReadings(v);
+  return readings.length === 1 ? readings[0] : null;
+}
+
+/**
+ * Every date the text could mean, as YYYY-MM-DD.
+ * - "2025-09-14", "March 1, 2025", "1 March 2025" → one reading.
+ * - Slash dates: "14/10/2025" and "10/14/2025" → one reading (14 cannot be a
+ *   month). "03/04/2025" → two readings, 3 April and 4 March. We never guess
+ *   between them.
+ * - Anything else, or an impossible date such as February 30 → none.
+ */
+export function dateReadings(text: string): string[] {
+  const v = text.replace(/\s+/g, " ").trim();
   let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
-  if (match) {
-    [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  } else if ((match = /^([A-Za-z]+)\.? (\d{1,2}),? (\d{4})$/.exec(v))) {
-    [y, m, d] = [Number(match[3]), monthNumber(match[1]), Number(match[2])];
-  } else if ((match = /^(\d{1,2}) ([A-Za-z]+)\.?,? (\d{4})$/.exec(v))) {
-    [y, m, d] = [Number(match[3]), monthNumber(match[2]), Number(match[1])];
-  } else {
-    return null;
+  if (match) return isoDates([[Number(match[1]), Number(match[2]), Number(match[3])]]);
+  if ((match = /^([A-Za-z]+)\.? (\d{1,2}),? (\d{4})$/.exec(v))) {
+    return isoDates([[Number(match[3]), monthNumber(match[1]), Number(match[2])]]);
   }
-  // Reject impossible dates such as February 30.
-  const date = new Date(Date.UTC(y, m - 1, d));
-  if (m < 1 || date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
-  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  if ((match = /^(\d{1,2}) ([A-Za-z]+)\.?,? (\d{4})$/.exec(v))) {
+    return isoDates([[Number(match[3]), monthNumber(match[2]), Number(match[1])]]);
+  }
+  if ((match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v))) {
+    const [a, b, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    return isoDates([
+      [y, b, a], // day first: 14/10/2025
+      [y, a, b], // month first: 10/14/2025
+    ]);
+  }
+  return [];
+}
+
+/** Keep the real dates, as YYYY-MM-DD, without repeats ("05/05/2025" reads one way). */
+function isoDates(candidates: [number, number, number][]): string[] {
+  const out = new Set<string>();
+  for (const [y, m, d] of candidates) {
+    const date = new Date(Date.UTC(y, m - 1, d));
+    if (m < 1 || date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) continue;
+    out.add(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+  }
+  return [...out];
 }
 
 function monthNumber(name: string): number {

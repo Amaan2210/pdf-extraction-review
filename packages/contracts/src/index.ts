@@ -30,7 +30,7 @@ export const ValueState = z.enum(["pending", "approved", "corrected", "carried_o
 export type ValueState = z.infer<typeof ValueState>;
 
 /** Why a value is a gap (B3). Null when there is a value. */
-export const GapKind = z.enum(["not_found", "quote_not_found"]);
+export const GapKind = z.enum(["not_found", "quote_not_found", "invalid_value"]);
 export type GapKind = z.infer<typeof GapKind>;
 
 /** A stored review's decision. (The request uses the verbs "approve" and "correct".) */

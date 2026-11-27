@@ -3,11 +3,16 @@
 import type { FieldSpec, FieldType } from "./fields.js";
 import { findQuote } from "./quote.js";
 import type { Answer } from "./reply.js";
+import { checkValue } from "./check.js";
 import { standardForm } from "./standard.js";
 
-export type GapKind = "not_found" | "quote_not_found";
+export type GapKind = "not_found" | "quote_not_found" | "invalid_value";
 
-/** One row for the values table. A gap has value and quote null. */
+/**
+ * One row for the values table. A gap has value null. Its quote is null too,
+ * except for an `invalid_value` gap, which keeps the checked passage so the
+ * reviewer can see what the document says.
+ */
 export type ValueToSave = {
   field: string;
   fieldType: FieldType;
@@ -24,9 +29,9 @@ export const QUOTE_NOT_FOUND_REASON = "The quote Claude gave was not found word 
  * - Claude says it is not in the document → gap `not_found`, with Claude's reason.
  * - Claude's quote is not in the text (or is empty) → gap `quote_not_found`.
  *   The value is thrown away, never kept.
- * - Otherwise → the value in standard form, and the quote as it stands in the
- *   text. A value that cannot be put in standard form is kept as Claude wrote
- *   it, trimmed.
+ * - Claude's value does not fit the field type (checkValue), for example a
+ *   date of "next Tuesday" → gap `invalid_value`. The reason quotes Claude's value.
+ * - Otherwise → the value in standard form, and the quote as it stands in the text.
  */
 export function buildValues(fields: FieldSpec[], answers: Record<string, Answer>, text: string): ValueToSave[] {
   return fields.map(({ field, type }) => {
@@ -38,6 +43,11 @@ export function buildValues(fields: FieldSpec[], answers: Record<string, Answer>
     const passage = findQuote(answer.quote, text);
     if (passage === null) {
       return { ...base, gapKind: "quote_not_found", gapReason: QUOTE_NOT_FOUND_REASON };
+    }
+    const problem = checkValue(type, answer.value);
+    if (problem !== null) {
+      const reason = `Claude gave "${answer.value.trim()}", which does not fit a ${type} field. ${problem}`;
+      return { ...base, quote: passage, gapKind: "invalid_value", gapReason: reason };
     }
     const value = standardForm(type, answer.value) ?? answer.value.trim();
     return { ...base, value, quote: passage, gapKind: null, gapReason: null };

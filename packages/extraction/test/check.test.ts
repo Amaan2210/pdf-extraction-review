@@ -17,6 +17,22 @@ describe("checkValue", () => {
     expect(checkValue("date", "2025-02-30")).toMatch(/valid date/);
   });
 
+  it("accepts a slash date that can only be read one way", () => {
+    expect(checkValue("date", "14/10/2025")).toBeNull();
+    expect(checkValue("date", "10/14/2025")).toBeNull();
+    expect(checkValue("date", "05/05/2025")).toBeNull();
+  });
+
+  it("refuses a slash date that could be read two ways, naming both", () => {
+    expect(checkValue("date", "03/04/2025")).toBe(
+      "The date could be 3 April 2025 or 4 March 2025. Write it as YYYY-MM-DD.",
+    );
+  });
+
+  it("refuses an impossible slash date", () => {
+    expect(checkValue("date", "31/02/2025")).toMatch(/valid date/);
+  });
+
   it("refuses money that is not a number or has more than 2 decimals", () => {
     expect(checkValue("money", "abc")).toMatch(/valid amount/);
     expect(checkValue("money", "5320.299")).toMatch(/valid amount/);
