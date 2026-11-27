@@ -8,7 +8,10 @@ allowBuilds:
   "@prisma/client": true
   "@prisma/engines": true
   prisma: true
+  # BullMQ's optional native speed-up for message packing. It works without it.
+  msgpackr-extract: false
 
 # Added by pnpm: vite 8.4.0 is newer than pnpm's minimum release age.
 minimumReleaseAgeExclude:
   - vite@8.4.0
+  - unpdf@2.2.3
