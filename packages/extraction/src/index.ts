@@ -5,3 +5,4 @@ export { buildPrompt, SYSTEM_PROMPT, type Prompt } from "./prompt.js";
 export { standardForm } from "./standard.js";
 export { checkValue } from "./check.js";
 export { buildValues, QUOTE_NOT_FOUND_REASON, type GapKind, type ValueToSave } from "./values.js";
+export { carriesOver, isUnchanged, pickComparison, sameValue, type Earlier, type Extracted } from "./unchanged.js";
