@@ -26,8 +26,10 @@ function badge(v: Value, editable: boolean): string {
       return gap ? "Confirmed missing" : "Approved";
     case "corrected":
       return gap ? "Value typed in" : "Corrected";
-    case "carried_over":
-      return `Carried over: ${v.review?.decision ?? "reviewed"} in v${v.review?.carriedFromVersion ?? "?"}`;
+    case "carried_over": {
+      const decision = v.review?.decision === "corrected" ? (gap ? "value typed in" : "corrected") : gap ? "confirmed missing" : "approved";
+      return `Carried over from v${v.review?.carriedFromVersion ?? "?"} · ${decision}`;
+    }
   }
 }
 

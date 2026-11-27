@@ -63,7 +63,7 @@ describe("ValueRow", () => {
 
   it("carried over: says so and from which version, and can still be reviewed", () => {
     const text = render(value({ state: "carried_over", review: review({ carriedOver: true, carriedFromVersion: 1 }) }));
-    expect(text).toContain("Carried over: approved in v1");
+    expect(text).toContain("Carried over from v1 · approved");
     expect(text).not.toContain("Needs review");
     expect(text).toContain("Approve");
   });
