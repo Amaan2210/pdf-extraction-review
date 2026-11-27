@@ -4,14 +4,22 @@ import { DocumentList } from "./components/DocumentList";
 import { VersionView } from "./components/VersionView";
 import { usingSample } from "./data";
 import { describeHealth, fetchHealth } from "./health";
+import { POLL_EVENT } from "./usePoll";
 
-/** Shown only when the API is not fully healthy: a warning if only Redis is down, an error otherwise. */
+/**
+ * Shown only when the API is not fully healthy: a warning if only Redis is down, an error otherwise.
+ * Checked when the page opens and again on every poll.
+ */
 function HealthBanner() {
   const [problem, setProblem] = useState<{ text: string; warning: boolean } | null>(null);
   useEffect(() => {
-    fetchHealth()
-      .then((h) => setProblem(h.ok && h.redis ? null : { text: describeHealth(h), warning: h.ok }))
-      .catch(() => setProblem({ text: "Not OK: the API did not answer", warning: false }));
+    const check = () =>
+      fetchHealth()
+        .then((h) => setProblem(h.ok && h.redis ? null : { text: describeHealth(h), warning: h.ok }))
+        .catch(() => setProblem({ text: "Not OK: the API did not answer", warning: false }));
+    check();
+    window.addEventListener(POLL_EVENT, check);
+    return () => window.removeEventListener(POLL_EVENT, check);
   }, []);
   if (!problem) return null;
   return <div className={`banner ${problem.warning ? "warn" : "error"}`}>{problem.text}</div>;
