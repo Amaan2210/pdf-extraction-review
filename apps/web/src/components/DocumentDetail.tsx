@@ -34,7 +34,8 @@ function NewVersion({ id, onDone }: { id: string; onDone: (message: string) => v
       const { isNew } = await data.uploadVersion(id, file);
       form.reset();
       setFile(null);
-      onDone(isNew ? "New version uploaded. Extracting now." : "That file is the same as the current version. Nothing changed.");
+      // This message stays on screen, so it only says what stays true; the banner below shows the extraction status.
+      onDone(isNew ? "New version uploaded." : "That file is the same as the current version. Nothing changed.");
     } catch (err) {
       onDone(errorText(err));
     } finally {

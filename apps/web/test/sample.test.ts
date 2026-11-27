@@ -46,6 +46,13 @@ describe("sample data", () => {
     expect(after.progress).toEqual({ pending: 2, approved: 0, corrected: 1, carriedOver: 2, total: 5 });
   });
 
+  it("a review carried twice (v1 → v2 → v3) names the version it was copied from, like the API", async () => {
+    const lease = await sample.getDocument("doc-lease-001");
+    const carriedOver = lease.values.filter((v) => v.state === "carried_over");
+    expect(carriedOver.length).toBeGreaterThan(0);
+    for (const v of carriedOver) expect(v.review?.carriedFromVersion).toBe(2);
+  });
+
   it("a correction that does not fit its field type is refused with the reason", async () => {
     const doc = await sample.getDocument("doc-invoice-001");
     const total = doc.values.find((v) => v.field === "total_amount")!;

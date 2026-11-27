@@ -37,7 +37,7 @@ const corrected = (value: string, note: string | null, reviewedAt: string): Revi
   note,
 });
 
-/** A review copied from an earlier version (B4). */
+/** A review copied from an earlier version (B4). Like the API, `fromVersion` is the version it was copied from, even if that one was itself carried over. */
 const carried = (review: Review, fromVersion: number): Review => ({
   ...review,
   carriedOver: true,
@@ -223,7 +223,7 @@ function buildDocs(): SampleDoc[] {
             }
           : {
               ...s,
-              review: carried(l1, 1),
+              review: carried(l1, 2),
               previous: { version: 2, value: v2Lease[i].value!, quote: v2Lease[i].quote!, review: carried(l1, 1) },
             },
       ),
@@ -350,7 +350,7 @@ function carryOver(doc: SampleDoc, n: number): Result {
       v.review
         ? {
             ...v,
-            review: carried(v.review, v.review.carriedFromVersion ?? before.version),
+            review: carried(v.review, before.version),
             previous: { version: before.version, value: v.value, quote: v.quote, review: v.review },
             lastReviewed: null,
           }
