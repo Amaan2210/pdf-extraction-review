@@ -7,7 +7,10 @@ describe("describeHealth", () => {
   });
 
   it("names the part that is down", () => {
-    expect(describeHealth({ ok: false, postgres: true, redis: false })).toBe("Not OK: Redis unreachable");
+    expect(describeHealth({ ok: true, postgres: true, redis: false })).toBe(
+      "Warning: Redis unreachable. Uploads are saved; extraction waits until it is back",
+    );
+    expect(describeHealth({ ok: false, postgres: false, redis: true })).toBe("Not OK: Postgres unreachable");
     expect(describeHealth({ ok: false, postgres: false, redis: false })).toBe(
       "Not OK: Postgres and Redis unreachable",
     );

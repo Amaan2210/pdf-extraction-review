@@ -9,7 +9,8 @@ export async function fetchHealth(): Promise<HealthReply> {
 
 /** One line for the page. */
 export function describeHealth(health: HealthReply): string {
-  if (health.ok) return "OK: Postgres and Redis are reachable";
+  if (health.ok && health.redis) return "OK: Postgres and Redis are reachable";
+  if (health.ok) return "Warning: Redis unreachable. Uploads are saved; extraction waits until it is back";
   const down = [!health.postgres && "Postgres", !health.redis && "Redis"].filter(Boolean);
   return `Not OK: ${down.join(" and ")} unreachable`;
 }

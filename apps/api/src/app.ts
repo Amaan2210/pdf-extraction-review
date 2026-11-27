@@ -13,10 +13,18 @@ export type AppDeps = {
 export function createApp(deps: AppDeps): Express {
   const app = express();
 
-  // Postgres and Redis reachable or not. 200 when both are, 503 when either is not.
+  // Postgres and Redis reachable or not. `ok` follows Postgres only: without
+  // Redis the app still takes uploads and reviews, and extraction waits until
+  // Redis is back. 200 when Postgres is reachable, 503 when it is not.
+  let redisWasUp = true;
   app.get("/health", async (_req, res) => {
     const [postgres, redis] = await Promise.all([deps.postgresReachable(), deps.redisReachable()]);
-    const reply: HealthReply = { ok: postgres && redis, postgres, redis };
+    if (redis !== redisWasUp) {
+      if (redis) console.log("health: Redis is back; extraction carries on");
+      else console.warn("health: WARNING Redis unreachable; uploads are saved as queued, extraction waits");
+      redisWasUp = redis;
+    }
+    const reply: HealthReply = { ok: postgres, postgres, redis };
     res.status(reply.ok ? 200 : 503).json(reply);
   });
 
