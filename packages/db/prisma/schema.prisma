@@ -31,12 +31,28 @@ enum ReviewDecision {
   corrected
 }
 
+/// Document types: the keys of fixtures/expected-fields.json. A new type
+/// needs a value here (one migration) as well as its fields in that file.
+enum DocumentType {
+  invoice
+  lease
+  market_report
+}
+
+/// Field types used in fixtures/expected-fields.json.
+enum FieldType {
+  string
+  date
+  money
+  number
+  percent
+}
+
 /// One document, for example "Invoice — Meridian Office Supplies".
 model Document {
   /// Seeded documents keep the ids from fixtures/documents.json; uploads get a uuid.
   id        String   @id @default(uuid())
-  /// invoice | lease | market_report. Checked against the contracts on upload.
-  type      String
+  type      DocumentType
   title     String
   createdAt DateTime @default(now())
   /// The "one lock per document" column (T1). A review, a new-version upload and
@@ -87,8 +103,7 @@ model ExtractedValue {
   versionId String
   /// For example "total_amount", from fixtures/expected-fields.json.
   field     String
-  /// string | date | money | number | percent
-  fieldType String
+  fieldType FieldType
   /// What the LLM extracted, as text. Null for a gap.
   value     String?
   /// The passage as it stands in the version's text (B3). Null for a gap.
