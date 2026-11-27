@@ -31,7 +31,7 @@ const value = (v: Partial<Value>): Value => ({
 
 /** The row's visible text. */
 const render = (v: Value, editable = true) =>
-  renderToStaticMarkup(<ValueRow value={v} editable={editable} />).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  renderToStaticMarkup(<ValueRow value={v} editable={editable} />).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 
 describe("ValueRow", () => {
   it("pending: the value, its quote, and both actions", () => {
@@ -79,6 +79,14 @@ describe("ValueRow", () => {
     const badQuote = render(value({ ...gap, gapKind: "quote_not_found", gapReason: "Quote not in text." }));
     expect(badQuote).toContain("The quote could not be found in the document");
     expect(badQuote).toContain("Quote not in text.");
+
+    const invalid = render(
+      value({ ...gap, gapKind: "invalid_value", quote: "Due Date: 03/04/2025", gapReason: "Could be 4 March or 3 April." }),
+    );
+    expect(invalid).toContain("The LLM's value does not fit this field");
+    expect(invalid).toContain("Could be 4 March or 3 April.");
+    expect(invalid).toContain("Due Date: 03/04/2025");
+    expect(invalid).toContain("Type in value");
   });
 
   it("gap reviewed: confirmed missing, or a typed-in value", () => {

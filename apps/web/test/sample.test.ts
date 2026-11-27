@@ -21,7 +21,7 @@ describe("sample data", () => {
     expect(new Set(list.map((d) => d.status))).toEqual(new Set(["extracted", "failed", "extracting"]));
     const values = (await Promise.all(list.map((d) => sample.getDocument(d.id)))).flatMap((d) => d.values);
     expect(new Set(values.map((v) => v.state))).toEqual(new Set(["pending", "approved", "corrected", "carried_over"]));
-    expect(new Set(values.map((v) => v.gapKind))).toEqual(new Set([null, "not_found", "quote_not_found"]));
+    expect(new Set(values.map((v) => v.gapKind))).toEqual(new Set([null, "not_found", "quote_not_found", "invalid_value"]));
     expect(values.some((v) => v.previous)).toBe(true);
     expect(values.some((v) => v.lastReviewed)).toBe(true);
   });

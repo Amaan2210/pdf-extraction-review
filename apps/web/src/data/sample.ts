@@ -140,7 +140,13 @@ const reportSeeds: Seed[] = [
     gapReason: 'The LLM gave 4.2 with the quote "Vacancy rate: 4.2%", which is not in the document.',
   },
   { field: "average_rent_1br", fieldType: "money", value: "1985", quote: "Average asking rent for a one-bedroom unit reached $1,985 per month" },
-  { field: "year_over_year_rent_growth", fieldType: "percent", value: "3.8", quote: "a year-over-year increase of 3.8%" },
+  {
+    field: "year_over_year_rent_growth",
+    fieldType: "percent",
+    gapKind: "invalid_value",
+    quote: "a year-over-year increase of 3.8%",
+    gapReason: 'The LLM gave "3.8% year over year", which is not a percentage.',
+  },
   {
     field: "median_household_income",
     fieldType: "money",

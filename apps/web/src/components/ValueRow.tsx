@@ -1,4 +1,4 @@
-import type { ReviewRequest, Value } from "@lomi/contracts";
+import type { GapKind, ReviewRequest, Value } from "@lomi/contracts";
 import { checkValue } from "@lomi/extraction";
 import { useState } from "react";
 import { describePrior, fieldLabel, showValue } from "../format";
@@ -12,9 +12,11 @@ type Props = {
   onReview?: (request: ReviewRequest) => Promise<void>;
 };
 
-const gapText = {
+const gapText: Record<GapKind, string> = {
   not_found: "Not in the document",
   quote_not_found: "The quote could not be found in the document",
+  // This kind keeps its quote, shown below, so the reviewer can type the right value.
+  invalid_value: "The LLM's value does not fit this field",
 };
 
 /** The short tag at the top right of a row. Text, not only colour. */
