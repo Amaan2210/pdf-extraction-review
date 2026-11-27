@@ -1,0 +1,8 @@
+# Keep Windows-built files and secrets out of the Linux images.
+**/node_modules
+**/dist
+**/.turbo
+.git
+.env
+.env.*
+!.env.example

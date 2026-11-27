@@ -1,0 +1,150 @@
+// Postgres is the system of record (design notes B1).
+// Redis only holds "go work on version X" notes; nothing here lives in Redis.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// A version's status. A document's status is its newest version's status.
+enum VersionStatus {
+  queued
+  extracting
+  extracted
+  failed
+  superseded /// a newer version arrived before this one finished (B6)
+}
+
+/// Why a value is a gap (B3).
+enum GapKind {
+  not_found       /// Claude says the field is not in the document
+  quote_not_found /// Claude gave a value but its quote failed the check
+}
+
+/// A stored review's decision (B5).
+enum ReviewDecision {
+  approved
+  corrected
+}
+
+/// One document, for example "Invoice — Meridian Office Supplies".
+model Document {
+  /// Seeded documents keep the ids from fixtures/documents.json; uploads get a uuid.
+  id        String   @id @default(uuid())
+  /// invoice | lease | market_report. Checked against the contracts on upload.
+  type      String
+  title     String
+  createdAt DateTime @default(now())
+  /// The "one lock per document" column (T1). A review, a new-version upload and
+  /// the worker's final save each start their transaction by updating it.
+  touchedAt DateTime @default(now())
+
+  versions DocumentVersion[]
+
+  @@map("documents")
+}
+
+/// One uploaded PDF of a document. Status, lease and tries live here (B1, D5).
+model DocumentVersion {
+  id            String        @id @default(uuid())
+  documentId    String
+  versionNumber Int
+  status        VersionStatus @default(queued)
+  /// The PDF itself (C6).
+  pdf           Bytes
+  /// sha256 of the PDF, so the same file uploaded again makes no new version (B6, D4).
+  fileHash      String
+  /// The parsed text, saved by the worker. Quotes for this version are always
+  /// checked against this text (C6).
+  text          String?
+  /// A fresh random id per claim. Every later worker write must carry it (B1).
+  claimId       String?
+  /// "Alive until". The checker treats an expired lease as a dead worker (B1).
+  leaseExpiresAt DateTime?
+  /// Claims so far. After 3 the checker marks the version failed (B1).
+  tryCount      Int           @default(0)
+  /// Shown on the page when status is failed.
+  failureReason String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  document Document         @relation(fields: [documentId], references: [id])
+  values   ExtractedValue[]
+  llmTries LlmTry[]
+
+  @@unique([documentId, versionNumber])
+  @@index([status])
+  @@map("document_versions")
+}
+
+/// One field extracted from one version. Written once, never edited (B5).
+model ExtractedValue {
+  id        String   @id @default(uuid())
+  versionId String
+  /// For example "total_amount", from fixtures/expected-fields.json.
+  field     String
+  /// string | date | money | number | percent
+  fieldType String
+  /// What the LLM extracted, as text. Null for a gap.
+  value     String?
+  /// The passage as it stands in the version's text (B3). Null for a gap.
+  quote     String?
+  /// Null when there is a value.
+  gapKind   GapKind?
+  gapReason String?
+  createdAt DateTime @default(now())
+
+  version DocumentVersion @relation(fields: [versionId], references: [id])
+  review  Review?
+
+  @@unique([versionId, field])
+  @@map("extracted_values")
+}
+
+/// The reviewer's decision on one value. One per value; changing it overwrites it (B5).
+model Review {
+  id             String         @id @default(uuid())
+  valueId        String         @unique
+  decision       ReviewDecision
+  /// The reviewer's value when decision is corrected. Lives beside the LLM's value.
+  correctedValue String?
+  note           String?
+  /// Set when this review was copied from an earlier version's review (B4).
+  /// Null means the reviewer made it on this version. An explicit review
+  /// clears it (T4).
+  carriedFromReviewId String?
+  reviewedAt     DateTime       @default(now())
+
+  value       ExtractedValue @relation(fields: [valueId], references: [id])
+  carriedFrom Review?        @relation("CarriedFrom", fields: [carriedFromReviewId], references: [id])
+  carriedTo   Review[]       @relation("CarriedFrom")
+
+  @@map("reviews")
+}
+
+/// One call to the LLM: prompt, raw reply and outcome, for debugging (C9).
+model LlmTry {
+  id           String    @id @default(uuid())
+  versionId    String
+  /// The claim this call belonged to.
+  claimId      String
+  model        String
+  prompt       String
+  rawReply     String?
+  stopReason   String?
+  error        String?
+  inputTokens  Int?
+  outputTokens Int?
+  durationMs   Int?
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+
+  version DocumentVersion @relation(fields: [versionId], references: [id])
+
+  @@index([versionId])
+  @@map("llm_tries")
+}
