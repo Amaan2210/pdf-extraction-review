@@ -140,36 +140,34 @@ export async function callWithLimits(
   }
 }
 
-/** An error sorted for the failure reason (C9). */
-export type SortedError = { reason: string; permanent: boolean };
-
 /**
- * Sort an error into "will never work" (permanent) and "might work next
- * time". Both end the try as `failed` with the reason; only the wording
- * differs. Temporary API errors have already been retried twice by the SDK.
+ * The failure reason for an error, in plain words (C9). Every error ends the
+ * try as `failed`. The SDK has already retried temporary ones (rate limit,
+ * overloaded, network) twice, and never retries permanent ones (bad key,
+ * bad request).
  */
-export function sortError(error: unknown): SortedError {
-  if (error instanceof LimitError) return { reason: error.message, permanent: false };
+export function failureReason(error: unknown): string {
+  if (error instanceof LimitError) return error.message;
   if (error instanceof Anthropic.AuthenticationError) {
-    return { reason: "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY, recreate the worker, then retry.", permanent: true };
+    return "The Anthropic API key was rejected. Check ANTHROPIC_API_KEY, recreate the worker, then retry.";
   }
   if (error instanceof Anthropic.PermissionDeniedError) {
-    return { reason: `The Anthropic API key may not use this model: ${error.message}`, permanent: true };
+    return `The Anthropic API key may not use this model: ${error.message}`;
   }
   if (error instanceof Anthropic.NotFoundError) {
-    return { reason: `The model was not found. Check LLM_MODEL: ${error.message}`, permanent: true };
+    return `The model was not found. Check LLM_MODEL: ${error.message}`;
   }
   if (error instanceof Anthropic.BadRequestError || error instanceof Anthropic.UnprocessableEntityError) {
-    return { reason: `Anthropic rejected the request: ${error.message}`, permanent: true };
+    return `Anthropic rejected the request: ${error.message}`;
   }
   if (error instanceof Anthropic.RateLimitError) {
-    return { reason: "Anthropic's rate limit was hit, even after 2 retries. Retry later.", permanent: false };
+    return "Anthropic's rate limit was hit, even after 2 retries. Retry later.";
   }
   if (error instanceof Anthropic.APIConnectionError) {
-    return { reason: `Could not reach Anthropic, even after 2 retries: ${error.message}`, permanent: false };
+    return `Could not reach Anthropic, even after 2 retries: ${error.message}`;
   }
   if (error instanceof Anthropic.APIError) {
-    return { reason: `Anthropic returned an error (${error.status ?? "no status"}), even after 2 retries: ${error.message}`, permanent: false };
+    return `Anthropic returned an error (${error.status ?? "no status"}), even after 2 retries: ${error.message}`;
   }
-  return { reason: error instanceof Error ? error.message : String(error), permanent: false };
+  return error instanceof Error ? error.message : String(error);
 }
