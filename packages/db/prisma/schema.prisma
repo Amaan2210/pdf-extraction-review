@@ -140,6 +140,8 @@ model LlmTry {
   inputTokens  Int?
   outputTokens Int?
   durationMs   Int?
+  /// Time from the call to Claude's first piece of reply (C11).
+  firstPieceMs Int?
   startedAt    DateTime  @default(now())
   finishedAt   DateTime?
 

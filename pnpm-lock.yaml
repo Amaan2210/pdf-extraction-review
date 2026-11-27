@@ -218,6 +218,9 @@ importers:
       '@lomi/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@lomi/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.0)
@@ -274,6 +277,12 @@ importers:
       '@lomi/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@lomi/extraction':
+        specifier: workspace:*
+        version: link:../../packages/extraction
+      '@lomi/queue':
+        specifier: workspace:*
+        version: link:../../packages/queue
       bullmq:
         specifier: 6.7.10
         version: 6.7.10(ioredis@6.1.0)
@@ -283,9 +292,6 @@ importers:
       unpdf:
         specifier: 2.2.3
         version: 2.2.3
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
 
   packages/contracts:
     dependencies:
@@ -308,6 +314,12 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/queue:
+    dependencies:
+      bullmq:
+        specifier: 6.7.10
+        version: 6.7.10(ioredis@6.1.0)
 
 packages:
 
