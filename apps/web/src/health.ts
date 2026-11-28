@@ -21,7 +21,9 @@ export function askHealthCheck() {
 
 /** Ask the API for /health. The browser calls /api; nginx passes it to the API. */
 export async function fetchHealth(): Promise<HealthReply> {
-  const res = await fetch("/api/health");
+  // No answer within 4 s counts as no answer, before the next check starts. nginx can wait
+  // up to a minute to connect to a stopped API, and checks would pile up meanwhile.
+  const res = await fetch("/api/health", { signal: AbortSignal.timeout(HEALTH_EVERY_MS - 1000) });
   // 503 still carries a health body saying which part is down.
   return HealthReply.parse(await res.json());
 }
