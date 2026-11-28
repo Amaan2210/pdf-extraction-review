@@ -87,7 +87,8 @@ let currentSession = "";
 let currentWhere = "";
 function clean(text) {
   if (text == null) return "";
-  let s = String(text).replace(ANSI_RE, "");
+  // Colour codes go, then any other control character (a file with one is shown as binary).
+  let s = String(text).replace(ANSI_RE, "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F�]/g, "");
   s = s.replace(REMINDER_RE, () => (bump("system reminder"), "[removed: system reminder]"));
   for (const line of personalLines) {
     if (s.includes(line)) { s = s.split(line).join("[removed: personal instructions]"); bump("personal instructions"); }
