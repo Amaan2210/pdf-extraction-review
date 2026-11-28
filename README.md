@@ -96,6 +96,7 @@ When one side fails:
 | The same job arrives twice | The second claim finds the version is no longer `queued`, so that worker drops the job. |
 | Claude fails, or the PDF can't be read | The version is `failed`, with the reason and a Retry button. |
 | Postgres is down | Nothing can be saved. The API reports unhealthy and the page shows a red warning. |
+| The API is down or too slow | A request that gets no answer (network error, 502, 504) says "The API did not answer" and the page checks health at once. The page also checks every 5 seconds, so the red warning appears and clears by itself. |
 
 Claude's reply has three time limits: 90 seconds for the first piece, 30 seconds of silence between pieces, and 3 minutes for the whole try. A call stopped by them is `failed` with a Retry button. It is not retried on its own. Claude's client library retries short errors (network, rate limit, overloaded) twice by itself.
 

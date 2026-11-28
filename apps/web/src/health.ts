@@ -1,5 +1,24 @@
 import { HealthReply } from "@lomi/contracts";
 
+/** How often the banner checks, whatever the page is doing. */
+export const HEALTH_EVERY_MS = 5000;
+
+/** What a failed request says when no answer came from the API (network error, 502, 504). */
+export const NO_ANSWER = "The API did not answer";
+
+const askers = new Set<() => void>();
+
+/** Run `check` whenever a request finds the API not answering. Returns the undo. */
+export function onHealthCheckAsked(check: () => void): () => void {
+  askers.add(check);
+  return () => askers.delete(check);
+}
+
+/** A request got no answer from the API: check health now, not at the next 5-second tick. */
+export function askHealthCheck() {
+  askers.forEach((check) => check());
+}
+
 /** Ask the API for /health. The browser calls /api; nginx passes it to the API. */
 export async function fetchHealth(): Promise<HealthReply> {
   const res = await fetch("/api/health");

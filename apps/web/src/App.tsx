@@ -3,12 +3,11 @@ import { DocumentDetail } from "./components/DocumentDetail";
 import { DocumentList } from "./components/DocumentList";
 import { VersionView } from "./components/VersionView";
 import { usingSample } from "./data";
-import { describeHealth, fetchHealth } from "./health";
-import { POLL_EVENT } from "./usePoll";
+import { describeHealth, fetchHealth, HEALTH_EVERY_MS, onHealthCheckAsked } from "./health";
 
 /**
  * Shown only when the API is not fully healthy: a warning if only Redis is down, an error otherwise.
- * Checked when the page opens and again on every poll.
+ * Checked when the page opens, every 5 seconds after that, and at once when a request gets no answer.
  */
 function HealthBanner() {
   const [problem, setProblem] = useState<{ text: string; warning: boolean } | null>(null);
@@ -18,8 +17,12 @@ function HealthBanner() {
         .then((h) => setProblem(h.ok && h.redis ? null : { text: describeHealth(h), warning: h.ok }))
         .catch(() => setProblem({ text: "Not OK: the API did not answer", warning: false }));
     check();
-    window.addEventListener(POLL_EVENT, check);
-    return () => window.removeEventListener(POLL_EVENT, check);
+    const timer = setInterval(check, HEALTH_EVERY_MS);
+    const stopAsking = onHealthCheckAsked(check);
+    return () => {
+      clearInterval(timer);
+      stopAsking();
+    };
   }, []);
   if (!problem) return null;
   return (
