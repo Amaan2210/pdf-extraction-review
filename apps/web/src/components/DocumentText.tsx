@@ -89,7 +89,30 @@ export function DocumentText({
             </button>
           )}
         </div>
-        {!showChanges && <span>Click a value to see its quote here.</span>}
+        {/* The search box opens in the same line, where its button was. */}
+        {searching && (
+          <div className="find">
+            <SearchIcon />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && closeSearch()}
+              placeholder="Search the document"
+              aria-label="Search the document"
+              autoFocus
+            />
+            {query.trim() !== "" && (
+              <span className="label" role="status">
+                {hits.length === 0 ? "No match" : hits.length === 1 ? "1 match" : `${hits.length} matches`}
+              </span>
+            )}
+            <button type="button" className="icon-btn" aria-label="Close search" onClick={closeSearch}>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M3 3l8 8M11 3l-8 8" />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
 
       {changes && (
@@ -103,30 +126,6 @@ export function DocumentText({
           <span className="muted">
             {countChanges(changes) === 1 ? "1 change" : `${countChanges(changes)} changes`} · press the button again to go back to quotes
           </span>
-        </div>
-      )}
-
-      {searching && (
-        <div className="find">
-          <SearchIcon />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && closeSearch()}
-            placeholder="Search the document"
-            aria-label="Search the document"
-            autoFocus
-          />
-          {query.trim() !== "" && (
-            <span className="label" role="status">
-              {hits.length === 0 ? "No match" : hits.length === 1 ? "1 match" : `${hits.length} matches`}
-            </span>
-          )}
-          <button type="button" className="icon-btn" aria-label="Close search" onClick={closeSearch}>
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M3 3l8 8M11 3l-8 8" />
-            </svg>
-          </button>
         </div>
       )}
 
