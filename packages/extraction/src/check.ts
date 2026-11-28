@@ -32,6 +32,24 @@ export function checkValue(type: FieldType, value: string): string | null {
   return null;
 }
 
+/**
+ * Null, unless the quote holds a slash date that reads two ways and Claude's
+ * date is one of them. Claude then picked a reading the document does not
+ * settle, for example "03/04/2025" returned as 2025-04-03. The reason names
+ * both readings.
+ */
+export function ambiguousInQuote(value: string, quote: string): string | null {
+  const chosen = standardForm("date", value);
+  if (chosen === null) return null;
+  for (const [slash] of quote.matchAll(/(?<!\d)\d{1,2}\/\d{1,2}\/\d{4}(?!\d)/g)) {
+    const readings = dateReadings(slash);
+    if (readings.length > 1 && readings.includes(chosen)) {
+      return `The document says "${slash}", which could be ${readings.map(longDate).join(" or ")}. Type the right date.`;
+    }
+  }
+  return null;
+}
+
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
