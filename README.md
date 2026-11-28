@@ -4,6 +4,8 @@ Upload a PDF. An LLM pulls out the fields for its type, and each value comes wit
 
 Lomi's brief is in [docs/BRIEF.md](docs/BRIEF.md).
 
+**Live link:** https://lomi.amaankhan.site. It is this repo's Compose setup on one small server, with Caddy in front for HTTPS (that part is on the server only). It runs on my API key, so it may be switched off after the review.
+
 ## 1. Run it
 
 ```sh
@@ -127,7 +129,6 @@ Each one in a line. The full reasons and the options we turned down are in the d
 
 Cut:
 
-- **Deploying it.** There is no live link. It would run on my API key for anyone who opened it.
 - **Reading scanned PDFs.** A PDF with no text fails with "The PDF has no text in it (it may be a scanned image)."
 - **A history of review edits.** Only the latest decision is kept.
 - **An "extract again" button.** To extract again, upload a new version.
