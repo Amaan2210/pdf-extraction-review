@@ -7,6 +7,7 @@ import {
   VersionDetailReply,
   VersionListReply,
 } from "@lomi/contracts";
+import { askHealthCheck, NO_ANSWER } from "../health";
 import { OutOfDateError, type DataSource } from "./source";
 
 /** Any contracts schema: we only need its `parse`. */
@@ -18,9 +19,17 @@ async function call<T>(schema: Schema<T>, path: string, init?: RequestInit): Pro
   try {
     res = await fetch(`/api${path}`, init);
   } catch (err) {
-    // nginx can cut the connection on a file over its own limit, before any reply arrives.
-    if (init?.body instanceof FormData) throw new Error("The upload did not go through. The file may be too large.", { cause: err });
-    throw err;
+    // No answer at all, so the banner checks health at once and says which part is down.
+    askHealthCheck();
+    // nginx can also cut the connection on a file over its own limit, before any reply arrives.
+    if (init?.body instanceof FormData)
+      throw new Error("The upload did not go through. The file may be too large, or the API did not answer.", { cause: err });
+    throw new Error(NO_ANSWER, { cause: err });
+  }
+  // 502 and 504 come from nginx: the API is down or too slow, so it did not answer either.
+  if (res.status === 502 || res.status === 504) {
+    askHealthCheck();
+    throw new Error(NO_ANSWER);
   }
   const json: unknown = await res.json().catch(() => null);
   if (!res.ok) {

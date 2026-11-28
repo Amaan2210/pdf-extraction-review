@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/data/api";
+import { onHealthCheckAsked } from "../src/health";
 
 const pdf = () => new File(["%PDF-"], "big.pdf", { type: "application/pdf" });
 
@@ -25,13 +26,49 @@ describe("upload errors", () => {
 
   it("says so when the connection is cut during an upload", async () => {
     nextFetch(new TypeError("Failed to fetch"));
-    await expect(api.createDocument(pdf(), "invoice")).rejects.toThrow("The file may be too large.");
+    await expect(api.createDocument(pdf(), "invoice")).rejects.toThrow(
+      "The upload did not go through. The file may be too large, or the API did not answer.",
+    );
+  });
+});
+
+describe("no answer from the API", () => {
+  let asked = 0;
+  let stop = () => {};
+  beforeEach(() => {
+    asked = 0;
+    stop = onHealthCheckAsked(() => asked++);
+  });
+  afterEach(() => {
+    stop();
+    vi.unstubAllGlobals();
   });
 
-  it("leaves other failed requests as they are", async () => {
+  it("a network error says the API did not answer and asks for a health check at once", async () => {
     nextFetch(new TypeError("Failed to fetch"));
-    await expect(api.listDocuments()).rejects.toThrow("Failed to fetch");
-    nextFetch(new Response("<html>Bad Gateway</html>", { status: 502 }));
-    await expect(api.listDocuments()).rejects.toThrow("The server answered 502");
+    await expect(api.listDocuments()).rejects.toThrow("The API did not answer");
+    expect(asked).toBe(1);
+  });
+
+  it("so do 502 and 504 from nginx", async () => {
+    for (const status of [502, 504]) {
+      nextFetch(new Response("<html>Bad Gateway</html>", { status }));
+      await expect(api.getDocument("doc-1")).rejects.toThrow("The API did not answer");
+    }
+    expect(asked).toBe(2);
+  });
+
+  it("an upload cut off also asks for a health check", async () => {
+    nextFetch(new TypeError("Failed to fetch"));
+    await expect(api.uploadVersion("doc-1", pdf())).rejects.toThrow();
+    expect(asked).toBe(1);
+  });
+
+  it("an answer from the API keeps its own message and asks for nothing", async () => {
+    nextFetch(Response.json({ error: "Document not found" }, { status: 404 }));
+    await expect(api.getDocument("doc-1")).rejects.toThrow("Document not found");
+    nextFetch(new Response("oops", { status: 500 }));
+    await expect(api.getDocument("doc-1")).rejects.toThrow("The server answered 500");
+    expect(asked).toBe(0);
   });
 });
