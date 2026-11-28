@@ -64,11 +64,19 @@ function Progress({ doc }: { doc: Doc }) {
     <>
       <span>
         {p.pending > 0 ? <strong className="todo">{p.pending} to review</strong> : <span className="done">All reviewed</span>}
-        <span className="muted">
-          {" "}
-          of {p.total}
-          {others.length > 0 && ` · ${others.join(" · ")}`}
-        </span>
+        <span className="muted"> of {p.total}</span>
+        {/* The breakdown sits behind an "i", so the line stays one line however many kinds there are. */}
+        {others.length > 0 && (
+          <span className="info" tabIndex={0} aria-label={others.join(", ")}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.5" />
+              <path d="M8 7.2v4M8 4.8v.01" />
+            </svg>
+            <span className="tip" aria-hidden="true">
+              {others.join(" · ")}
+            </span>
+          </span>
+        )}
       </span>
       {/* How much of the document is reviewed. The words above say the same. */}
       <span className="bar" aria-hidden="true">

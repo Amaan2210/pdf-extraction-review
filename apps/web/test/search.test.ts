@@ -1,6 +1,6 @@
 import type { Value } from "@lomi/contracts";
 import { describe, expect, it } from "vitest";
-import { selectedValue } from "../src/components/ValueList";
+import { NONE, selectedValue } from "../src/components/ValueList";
 import { marketReport } from "../src/data/sample-texts";
 import { findAll, findQuote, pieces } from "../src/format";
 
@@ -53,5 +53,9 @@ describe("the selected value", () => {
 
   it("is nothing when there are no values", () => {
     expect(selectedValue([], null)).toBeNull();
+  });
+
+  it("is nothing after a press outside the cards", () => {
+    expect(selectedValue(values, NONE)).toBeNull();
   });
 });

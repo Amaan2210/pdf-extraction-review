@@ -1,5 +1,5 @@
 import type { ReviewRequest, Value } from "@lomi/contracts";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DocumentText, type Earlier } from "./DocumentText";
 import { ValueRow } from "./ValueRow";
 
@@ -8,11 +8,15 @@ const order: Record<Value["state"], number> = { pending: 0, carried_over: 1, cor
 
 export const sortValues = (values: Value[]) => [...values].sort((a, b) => order[a.state] - order[b.state]);
 
+/** The reviewer pressed outside the cards: nothing is selected. */
+export const NONE = "none";
+
 /**
  * The value shown as selected: the one the reviewer clicked, else the first in the list,
- * so the document opens with a passage already highlighted.
+ * so the document opens with a passage already highlighted. NONE selects nothing.
  */
 export function selectedValue(values: Value[], pickedId: string | null): Value | null {
+  if (pickedId === NONE) return null;
   return values.find((v) => v.id === pickedId) ?? sortValues(values)[0] ?? null;
 }
 
@@ -54,6 +58,17 @@ export function ValueList({
   const picked = values.some((v) => v.id === pickedId);
   const selected = selectedValue(values, pickedId);
   const editable = onReview !== undefined;
+
+  // A press outside every card clears the selection. A press on the document keeps it,
+  // so the quote stays highlighted while the reviewer reads or searches the text.
+  // Pointerdown, not click: by the time a click reaches here, the page may have changed and its target be gone.
+  useEffect(() => {
+    function onPress(e: PointerEvent) {
+      if (e.target instanceof Element && !e.target.closest(".value-row, .desk")) setPickedId(NONE);
+    }
+    document.addEventListener("pointerdown", onPress);
+    return () => document.removeEventListener("pointerdown", onPress);
+  }, []);
 
   const sorted = sortValues(values);
   const waiting = sorted.filter((v) => v.state === "pending");

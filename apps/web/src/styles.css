@@ -185,6 +185,11 @@ input[type="file"]::file-selector-button { height: 38px; padding: 0 14px; margin
     linear-gradient(#d4d4d8, #d4d4d8) 5px 17px / 7px 2px no-repeat, #fff; }
 .doc-title { display: block; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
 .doc-review { display: flex; flex-direction: column; gap: 6px; }
+/* An "i" with the review breakdown, shown on hover or keyboard focus. */
+.info { position: relative; display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--ink-2); cursor: help; border-radius: 50%; }
+.info:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.info .tip { display: none; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; white-space: nowrap; padding: 6px 10px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 12px; }
+.info:hover .tip, .info:focus .tip { display: block; }
 .bar { display: flex; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .bar span { background: var(--approved); }
 .link-btn { margin-left: auto; height: 28px; width: 28px; border: 0; background: transparent; font-size: 18px; color: inherit; }
@@ -222,6 +227,7 @@ input[type="file"]::file-selector-button { height: 38px; padding: 0 14px; margin
 .desk-in { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; }
 .desk-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); min-height: 36px; }
 .desk-tools { display: flex; align-items: center; gap: 10px; }
+.desk-tools:empty { display: none; }
 .icon-btn { width: 36px; height: 36px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; }
 /* Search in the document. Matches are yellow, so they never look like the clicked value's blue quote. */
 .find { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); }
@@ -229,6 +235,7 @@ input[type="file"]::file-selector-button { height: 38px; padding: 0 14px; margin
 .find input:focus-visible { outline: none; }
 .find:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .find .icon-btn { width: 32px; height: 32px; border: 0; }
+.desk-head .find { flex: 1; min-width: 240px; }
 /* The document, as a sheet of paper. A long one scrolls inside the desk. */
 .doc-text { background: #fff; border-radius: 2px; padding: 40px 44px 52px; max-height: max(360px, calc(100vh - 330px)); overflow: auto;
   box-shadow: 0 1px 1px rgb(9 9 11 / 0.06), 0 4px 8px -2px rgb(9 9 11 / 0.08), 0 16px 32px -8px rgb(9 9 11 / 0.16); }
