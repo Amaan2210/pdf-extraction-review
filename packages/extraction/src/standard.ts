@@ -5,7 +5,11 @@
 // Returns null when the value cannot be put in standard form, for example
 // a "date" of "next Tuesday".
 
+import { CURRENCY_MARK } from "./currency.js";
 import type { FieldType } from "./fields.js";
+
+const LEADING_MARK = new RegExp(`^${CURRENCY_MARK}\\s*`);
+const TRAILING_MARK = new RegExp(`\\s*${CURRENCY_MARK}$`);
 
 const MONTHS = [
   "january", "february", "march", "april", "may", "june",
@@ -21,7 +25,8 @@ export function standardForm(type: FieldType, value: string): string | null {
     case "date":
       return standardDate(v);
     case "money":
-      return standardNumber(v.replace(/^(USD|US\$|\$)\s*/i, "").replace(/\s*(USD)$/i, ""));
+      // The currency is kept apart (currency.ts), so "€ 4,224.50" and "4,224.50 EUR" are both 4224.5.
+      return standardNumber(v.replace(LEADING_MARK, "").replace(TRAILING_MARK, ""));
     case "percent":
       return standardNumber(v.replace(/\s*%$/, ""));
     case "number":

@@ -112,6 +112,8 @@ model ExtractedValue {
   /// Null when there is a value.
   gapKind   GapKind?
   gapReason String?
+  /// Money only: the currency as the document writes it ("$", "€", "EUR"), read from the quote. Null when it does not say.
+  currency  String?
   createdAt DateTime @default(now())
 
   version DocumentVersion @relation(fields: [versionId], references: [id])
@@ -128,6 +130,8 @@ model Review {
   decision       ReviewDecision
   /// The reviewer's value when decision is corrected. Lives beside the LLM's value.
   correctedValue String?
+  /// Money only: the currency the reviewer typed with the correction. Null means the value's own currency.
+  correctedCurrency String?
   note           String?
   /// Set when this review was copied from an earlier version's review (B4).
   /// Kept for good as history, even after the reviewer acts on it again.

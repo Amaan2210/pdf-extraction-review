@@ -37,6 +37,7 @@ function presentReview(review: ReviewRow | null): ReviewReply | null {
     review && {
       decision: review.decision,
       correctedValue: review.correctedValue,
+      correctedCurrency: review.correctedCurrency,
       note: review.note,
       carriedOver: review.carriedOver,
       carriedFromVersion: review.carriedFrom?.value.version.versionNumber ?? null,
@@ -46,7 +47,7 @@ function presentReview(review: ReviewRow | null): ReviewReply | null {
 }
 
 function presentPrior(row: ValueRow, versionNumber: number): PriorValue {
-  return { version: versionNumber, value: row.value, quote: row.quote, review: presentReview(row.review) };
+  return { version: versionNumber, value: row.value, quote: row.quote, currency: row.currency, review: presentReview(row.review) };
 }
 
 /**
@@ -75,6 +76,7 @@ function presentValues(doc: DocumentRow, version: VersionRow): Value[] {
       quote: row.quote,
       gapKind: row.gapKind,
       gapReason: row.gapReason,
+      currency: row.currency,
       state: !review ? "pending" : review.carriedOver ? "carried_over" : review.decision,
       // The value in effect: the correction if there is one, else the extracted value (B5).
       valueInEffect: review?.decision === "corrected" ? review.correctedValue : row.value,

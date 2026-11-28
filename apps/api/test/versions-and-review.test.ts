@@ -260,6 +260,19 @@ run("versions, reviews and carry-over", () => {
     expect((await prisma.extractedValue.findUniqueOrThrow({ where: { id: v.total_amount.id } })).value).toBe("5230.29");
   });
 
+  it("money keeps its currency: read from the quote, and from a typed correction", async () => {
+    const docId = await createInvoice();
+    await extract(docId, 1, V1, INVOICE_V1_TEXT);
+    const v = await byField(docId);
+    expect(v.total_amount.currency).toBe("$");
+    expect(v.due_date.currency).toBeNull();
+    const euro = ReviewReply.parse(await (await review(v.total_amount.id, { decision: "correct", value: "€ 4,000" })).json());
+    expect(euro).toMatchObject({ valueInEffect: "4000", currency: "$", review: { correctedCurrency: "€" } });
+    // No sign typed: the value's own currency is used, so nothing is stored.
+    const plain = ReviewReply.parse(await (await review(v.total_amount.id, { decision: "correct", value: "4000" })).json());
+    expect(plain.review?.correctedCurrency).toBeNull();
+  });
+
   it("a review can be changed: the latest decision wins, one review per value", async () => {
     const docId = await createInvoice();
     await extract(docId, 1, V1, INVOICE_V1_TEXT);

@@ -103,6 +103,7 @@ export async function saveExtractionResult(
           valueId: row.id,
           decision: base.review.decision,
           correctedValue: base.review.correctedValue,
+          correctedCurrency: base.review.correctedCurrency,
           note: base.review.note,
           carriedOver: true,
           carriedFromReviewId: base.review.id,

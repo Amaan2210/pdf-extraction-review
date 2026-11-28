@@ -29,26 +29,39 @@ export function fieldLabel(field: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** Values travel as text. Show money and percent the way people write them; leave the rest as sent. */
-export function showValue(value: string, type: FieldType): string {
+/**
+ * Values travel as text. Show money and percent the way people write them; leave the rest as sent.
+ * Money shows the currency as the document writes it: "$5,230.29", "€4,224.50", "4,224.50 EUR",
+ * or no sign when the document does not say.
+ */
+export function showValue(value: string, type: FieldType, currency: string | null = null): string {
   const n = Number(value);
   if (value.trim() === "" || Number.isNaN(n)) return value;
-  if (type === "money") return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  if (type === "money") {
+    const amount = n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (!currency) return amount;
+    return /^[A-Z]{3}$/.test(currency) ? `${amount} ${currency}` : `${currency}${amount}`;
+  }
   if (type === "percent") return `${value}%`;
   return value;
 }
 
 /** "approved", "corrected to $5,000.00", or "not reviewed". */
-export function describeReview(review: Review | null, type: FieldType): string {
+export function describeReview(review: Review | null, type: FieldType, currency: string | null = null): string {
   if (!review) return "not reviewed";
   if (review.decision === "approved") return "approved";
-  return `corrected to ${showValue(review.correctedValue ?? "", type)}`;
+  return `corrected to ${showCorrection(review, type, currency)}`;
+}
+
+/** A correction, in the currency typed with it, else the value's own. */
+export function showCorrection(review: Review | null, type: FieldType, currency: string | null): string {
+  return showValue(review?.correctedValue ?? "", type, review?.correctedCurrency ?? currency);
 }
 
 /** One line for an earlier version's value. */
 export function describePrior(prior: PriorValue, type: FieldType): string {
-  const value = prior.value === null ? "no value" : showValue(prior.value, type);
-  return `${value} (${describeReview(prior.review, type)})`;
+  const value = prior.value === null ? "no value" : showValue(prior.value, type, prior.currency);
+  return `${value} (${describeReview(prior.review, type, prior.currency)})`;
 }
 
 /** Equal after standard form (B4); text ignores capitals (S5). A gap (null) equals only another gap. */
@@ -65,8 +78,10 @@ export function sameValue(type: FieldType, a: string | null, b: string | null): 
  * so the page decides "changed" itself.
  */
 export function changedSince(v: Value): number | null {
-  if (v.previous && !sameValue(v.fieldType, v.value, v.previous.value)) return v.previous.version;
-  if (v.lastReviewed && !sameValue(v.fieldType, v.value, v.lastReviewed.value)) return v.lastReviewed.version;
+  const differs = (p: PriorValue) =>
+    !sameValue(v.fieldType, v.value, p.value) || (v.fieldType === "money" && (v.currency ?? null) !== (p.currency ?? null));
+  if (v.previous && differs(v.previous)) return v.previous.version;
+  if (v.lastReviewed && differs(v.lastReviewed)) return v.lastReviewed.version;
   return null;
 }
 

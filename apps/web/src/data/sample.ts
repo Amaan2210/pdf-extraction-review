@@ -12,7 +12,7 @@ import type {
   Value,
   VersionStatus,
 } from "@lomi/contracts";
-import { checkValue } from "@lomi/extraction";
+import { checkValue, currencyOf } from "@lomi/extraction";
 import { OutOfDateError, type DataSource } from "./source";
 import * as texts from "./sample-texts";
 import { progressOf } from "../progress";
@@ -24,6 +24,7 @@ const at = (day: number, hour: number) => new Date(Date.UTC(2026, 10, day, hour)
 const approved = (reviewedAt: string): Review => ({
   decision: "approved",
   correctedValue: null,
+  correctedCurrency: null,
   note: null,
   carriedOver: false,
   carriedFromVersion: null,
@@ -34,6 +35,7 @@ const corrected = (value: string, note: string | null, reviewedAt: string): Revi
   ...approved(reviewedAt),
   decision: "corrected",
   correctedValue: value,
+  correctedCurrency: currencyOf(value, ""),
   note,
 });
 
@@ -53,9 +55,18 @@ type Seed = {
   gapKind?: Value["gapKind"];
   gapReason?: string | null;
   review?: Review | null;
-  previous?: PriorValue | null;
-  lastReviewed?: PriorValue | null;
+  previous?: Prior | null;
+  lastReviewed?: Prior | null;
 };
+
+/** An earlier value; its currency is read from its quote when left out, as the worker does. */
+type Prior = Omit<PriorValue, "currency"> & { currency?: string | null };
+
+const moneyMark = (type: FieldType, quote: string | null | undefined) =>
+  type === "money" && quote ? currencyOf(quote, "") : null;
+
+const fullPrior = (p: Prior | null | undefined, type: FieldType): PriorValue | null =>
+  p ? { ...p, currency: p.currency ?? moneyMark(type, p.quote) } : null;
 
 function stateOf(review: Review | null): Value["state"] {
   if (!review) return "pending";
@@ -74,11 +85,12 @@ function makeValue(docId: string, version: number, seed: Seed): Value {
     quote: seed.quote ?? null,
     gapKind: seed.gapKind ?? null,
     gapReason: seed.gapReason ?? null,
+    currency: value === null ? null : moneyMark(seed.fieldType, seed.quote),
     state: stateOf(review),
     valueInEffect: review?.correctedValue ?? value,
     review,
-    previous: seed.previous ?? null,
-    lastReviewed: seed.lastReviewed ?? null,
+    previous: fullPrior(seed.previous, seed.fieldType),
+    lastReviewed: fullPrior(seed.lastReviewed, seed.fieldType),
   };
 }
 
@@ -174,7 +186,7 @@ function buildDocs(): SampleDoc[] {
     vendor_name: vendorFix,
     total_amount: r1,
   };
-  const prior = (field: string): PriorValue => {
+  const prior = (field: string): Prior => {
     const s = invoiceSeeds.find((x) => x.field === field)!;
     return { version: 1, value: s.value ?? null, quote: s.quote ?? null, review: v1Reviews[field] };
   };

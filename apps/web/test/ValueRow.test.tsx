@@ -6,6 +6,7 @@ import { ValueRow } from "../src/components/ValueRow";
 const review = (r: Partial<Review>): Review => ({
   decision: "approved",
   correctedValue: null,
+  correctedCurrency: null,
   note: null,
   carriedOver: false,
   carriedFromVersion: null,
@@ -21,6 +22,7 @@ const value = (v: Partial<Value>): Value => ({
   quote: "Total Due: $5,230.29",
   gapKind: null,
   gapReason: null,
+  currency: "$",
   state: "pending",
   valueInEffect: "5230.29",
   review: null,
@@ -90,10 +92,10 @@ describe("ValueRow", () => {
   });
 
   it("gap reviewed: confirmed missing, or a typed-in value", () => {
-    const gap = { value: null, quote: null, gapKind: "not_found" as const, gapReason: "Not given." };
+    const gap = { value: null, quote: null, currency: null, gapKind: "not_found" as const, gapReason: "Not given." };
     expect(render(value({ ...gap, state: "approved", review: review({}) }))).toContain("Confirmed missing");
     const typed = render(
-      value({ ...gap, state: "corrected", valueInEffect: "84500", review: review({ decision: "corrected", correctedValue: "84500" }) }),
+      value({ ...gap, state: "corrected", valueInEffect: "84500", review: review({ decision: "corrected", correctedValue: "84500", correctedCurrency: "$" }) }),
     );
     expect(typed).toContain("Value typed in");
     expect(typed).toContain("Typed in $84,500.00");
@@ -102,8 +104,8 @@ describe("ValueRow", () => {
   it("changed: shows the previous value and its review, and the last signed-off value", () => {
     const text = render(
       value({
-        previous: { version: 2, value: "2450.00", quote: "rent of $2,450.00", review: null },
-        lastReviewed: { version: 1, value: "2350.00", quote: "rent of $2,350.00", review: review({}) },
+        previous: { version: 2, value: "2450.00", quote: "rent of $2,450.00", currency: "$", review: null },
+        lastReviewed: { version: 1, value: "2350.00", quote: "rent of $2,350.00", currency: "$", review: review({}) },
       }),
     );
     expect(text).toContain("Changed since v2");
@@ -116,7 +118,7 @@ describe("ValueRow", () => {
       value({
         state: "carried_over",
         review: review({ carriedOver: true, carriedFromVersion: 1 }),
-        previous: { version: 1, value: "$5,230.29", quote: "Total Due: $5,230.29", review: review({}) },
+        previous: { version: 1, value: "$5,230.29", quote: "Total Due: $5,230.29", currency: "$", review: review({}) },
       }),
     );
     expect(text).not.toContain("Changed");
@@ -129,11 +131,29 @@ describe("ValueRow", () => {
         field: "vendor_name",
         fieldType: "string",
         value: "Meridian Office Supplies LLC",
-        previous: { version: 1, value: "MERIDIAN OFFICE SUPPLIES LLC", quote: null, review: null },
+        previous: { version: 1, value: "MERIDIAN OFFICE SUPPLIES LLC", quote: null, currency: null, review: null },
       }),
     );
     expect(text).not.toContain("Changed");
     expect(text).toContain("Version 1 had"); // still shown: the value needs review
+  });
+
+  it("money shows the currency the document uses", () => {
+    expect(render(value({ value: "4224.5", quote: "Total: € 4.224,50", currency: "€" }))).toContain("€4,224.50");
+    expect(render(value({ value: "4224.5", currency: "EUR" }))).toContain("4,224.50 EUR");
+    expect(render(value({ value: "4224.5", currency: null }))).toContain("From the LLM 4,224.50 ");
+  });
+
+  it("a correction keeps the value's currency unless another was typed", () => {
+    const fixed = (r: Partial<Review>) =>
+      render(value({ currency: "€", state: "corrected", review: review({ decision: "corrected", correctedValue: "4000", ...r }) }));
+    expect(fixed({})).toContain("Correction €4,000.00");
+    expect(fixed({ correctedCurrency: "$" })).toContain("Correction $4,000.00");
+  });
+
+  it("the same amount in another currency is a change", () => {
+    const text = render(value({ currency: "€", previous: { version: 1, value: "5230.29", quote: "Total Due: $5,230.29", currency: "$", review: null } }));
+    expect(text).toContain("Changed since v1");
   });
 
   it("read-only: no actions on an old version", () => {
