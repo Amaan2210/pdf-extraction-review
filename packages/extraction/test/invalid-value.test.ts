@@ -33,6 +33,22 @@ describe("Claude's value must fit its field type", () => {
     expect(values.due_date.gapReason).toContain("3 April 2025 or 4 March 2025");
   });
 
+  it("refuses a date Claude converted from an ambiguous slash date in its quote", () => {
+    const values = extract({ value: "2025-04-03", quote: "Due Date (old): 03/04/2025" });
+    expect(values.due_date).toMatchObject({ value: null, quote: "Due Date (old): 03/04/2025", gapKind: "invalid_value" });
+    expect(values.due_date.gapReason).toContain('"03/04/2025", which could be 3 April 2025 or 4 March 2025');
+  });
+
+  it("refuses the other reading too", () => {
+    const values = extract({ value: "March 4, 2025", quote: "Due Date (old): 03/04/2025" });
+    expect(values.due_date.gapKind).toBe("invalid_value");
+  });
+
+  it("keeps a converted date whose quote reads only one way", () => {
+    const values = extract({ value: "2025-10-14", quote: "Paid on 14/10/2025" });
+    expect(values.due_date).toMatchObject({ value: "2025-10-14", gapKind: null });
+  });
+
   it("keeps a slash date that reads only one way, in standard form", () => {
     const values = extract({ value: "14/10/2025", quote: "Paid on 14/10/2025" });
     expect(values.due_date).toMatchObject({ value: "2025-10-14", gapKind: null });

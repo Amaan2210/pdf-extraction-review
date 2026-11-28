@@ -3,7 +3,7 @@
 import type { FieldSpec, FieldType } from "./fields.js";
 import { findQuote } from "./quote.js";
 import type { Answer } from "./reply.js";
-import { checkValue } from "./check.js";
+import { ambiguousInQuote, checkValue } from "./check.js";
 import { standardForm } from "./standard.js";
 
 export type GapKind = "not_found" | "quote_not_found" | "invalid_value";
@@ -31,6 +31,8 @@ export const QUOTE_NOT_FOUND_REASON = "The quote Claude gave was not found word 
  *   The value is thrown away, never kept.
  * - Claude's value does not fit the field type (checkValue), for example a
  *   date of "next Tuesday" → gap `invalid_value`. The reason quotes Claude's value.
+ * - A date whose quote reads two ways ("03/04/2025"), even when Claude gave
+ *   one reading of it → gap `invalid_value`, naming both readings.
  * - Otherwise → the value in standard form, and the quote as it stands in the text.
  */
 export function buildValues(fields: FieldSpec[], answers: Record<string, Answer>, text: string): ValueToSave[] {
@@ -48,6 +50,10 @@ export function buildValues(fields: FieldSpec[], answers: Record<string, Answer>
     if (problem !== null) {
       const reason = `Claude gave "${answer.value.trim()}", which does not fit a ${type} field. ${problem}`;
       return { ...base, quote: passage, gapKind: "invalid_value", gapReason: reason };
+    }
+    const twoWays = type === "date" ? ambiguousInQuote(answer.value, passage) : null;
+    if (twoWays !== null) {
+      return { ...base, quote: passage, gapKind: "invalid_value", gapReason: twoWays };
     }
     const value = standardForm(type, answer.value) ?? answer.value.trim();
     return { ...base, value, quote: passage, gapKind: null, gapReason: null };
