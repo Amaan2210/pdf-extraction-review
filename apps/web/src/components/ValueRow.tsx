@@ -39,6 +39,8 @@ function badge(v: Value, editable: boolean): string {
 /** One extracted value as a form field: what the LLM found, its quote, the review, and what earlier versions had. */
 export function ValueRow({ value: v, editable, selected, onSelect, onReview }: Props) {
   const [correcting, setCorrecting] = useState(false);
+  /** Approve was pressed on a corrected value: ask first, since only one decision is kept per value. */
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [newValue, setNewValue] = useState("");
   const [note, setNote] = useState("");
@@ -63,6 +65,7 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
     try {
       await onReview(request);
       setCorrecting(false);
+      setConfirming(false);
     } catch (err) {
       // Keep the form open so nothing typed is lost.
       setError(err instanceof Error ? err.message : "The review was not saved");
@@ -71,7 +74,16 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
     }
   }
 
+  // Approving replaces the correction (the latest decision wins), so that is asked first.
+  const hasCorrection = review?.decision === "corrected";
+
+  function approve() {
+    if (hasCorrection && !confirming) setConfirming(true);
+    else send({ decision: "approve" });
+  }
+
   function openCorrection() {
+    setConfirming(false);
     setNewValue(v.valueInEffect ?? "");
     setNote(review?.note ?? "");
     setError(null);
@@ -128,18 +140,36 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
         </div>
       )}
 
-      {editable && !correcting && (
+      {editable && !correcting && !confirming && (
         <div className="actions">
           <button
             className={todo ? "primary" : undefined}
             disabled={busy || v.state === "approved"}
-            onClick={() => send({ decision: "approve" })}
+            onClick={approve}
           >
             {gap ? "Confirm missing" : "Approve"}
           </button>
           <button disabled={busy} onClick={openCorrection}>
             {gap ? "Type in value" : "Correct"}
           </button>
+        </div>
+      )}
+
+      {editable && confirming && (
+        <div className="confirm" role="alert">
+          <span>
+            {gap
+              ? `This removes the value you typed in (${showValue(review?.correctedValue ?? "", v.fieldType)}). Confirm it missing instead?`
+              : `This replaces your correction (${showValue(review?.correctedValue ?? "", v.fieldType)}). Approve the LLM's value instead?`}
+          </span>
+          <div className="actions">
+            <button className="primary" disabled={busy} onClick={approve}>
+              {gap ? "Yes, confirm missing" : "Yes, approve"}
+            </button>
+            <button disabled={busy} onClick={() => setConfirming(false)}>
+              Keep my correction
+            </button>
+          </div>
         </div>
       )}
 

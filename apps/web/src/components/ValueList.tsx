@@ -1,6 +1,6 @@
 import type { ReviewRequest, Value } from "@lomi/contracts";
 import { useState, type ReactNode } from "react";
-import { DocumentText } from "./DocumentText";
+import { DocumentText, type Earlier } from "./DocumentText";
 import { ValueRow } from "./ValueRow";
 
 /** Pending first: that is what needs the reviewer. Then carried over, corrected, approved. */
@@ -37,6 +37,7 @@ export function ValueList({
   onReview,
   top,
   aside,
+  earlier,
 }: {
   values: Value[];
   text: string | null;
@@ -46,6 +47,8 @@ export function ValueList({
   top?: ReactNode;
   /** Shown under the document: things about the file, such as its versions. */
   aside?: ReactNode;
+  /** An earlier version's text, for "Changes since". */
+  earlier?: Earlier | null;
 }) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const picked = values.some((v) => v.id === pickedId);
@@ -97,7 +100,7 @@ export function ValueList({
       </div>
       <aside className="desk">
         <div className="desk-in">
-          <DocumentText text={text} quote={selected?.quote ?? null} scrollToQuote={picked} />
+          <DocumentText text={text} quote={selected?.quote ?? null} scrollToQuote={picked} earlier={earlier} />
           {aside}
         </div>
       </aside>

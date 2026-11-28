@@ -5,6 +5,7 @@ import { statusLabel, typeLabel, when } from "../format";
 import { applyReview } from "../progress";
 import { inProgress, usePoll } from "../usePoll";
 import { useTitle } from "../useTitle";
+import type { Earlier } from "./DocumentText";
 import { ValueList } from "./ValueList";
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong");
@@ -87,15 +88,20 @@ export function DocumentDetail({ id }: { id: string }) {
   const [doc, setDoc] = useState<DocumentDetailReply | null>(null);
   const [versions, setVersions] = useState<VersionListReply>([]);
   const [text, setText] = useState<string | null>(null);
+  const [earlier, setEarlier] = useState<Earlier | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [d, vs] = await Promise.all([data.getDocument(id), data.listVersions(id)]);
     // The detail reply has no text, so the text comes from the version route.
     const t = d.status === "extracted" ? (await data.getVersion(id, d.currentVersion)).text : null;
+    // "Changes since" compares with the newest earlier version that finished extracting.
+    const before = vs.filter((v) => v.version < d.currentVersion && v.status === "extracted").at(-1);
+    const old = t !== null && before ? (await data.getVersion(id, before.version)).text : null;
     setDoc(d);
     setVersions(vs);
     setText(t);
+    setEarlier(before && old !== null ? { version: before.version, text: old } : null);
   }, [id]);
 
   const reload = useCallback(() => {
@@ -165,7 +171,7 @@ export function DocumentDetail({ id }: { id: string }) {
       </div>
 
       {doc.status === "extracted" ? (
-        <ValueList values={doc.values} text={text} onReview={review} top={notice} aside={fileBoxes} />
+        <ValueList values={doc.values} text={text} onReview={review} top={notice} aside={fileBoxes} earlier={earlier} />
       ) : (
         <div className="wrap">
           {notice}
