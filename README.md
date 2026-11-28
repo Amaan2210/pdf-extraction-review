@@ -42,6 +42,7 @@ Without `TEST_DATABASE_URL` the database tests are skipped and the run still say
 | `packages/extraction` | The rules, with no database and no network: quote check, type check, standard forms, "unchanged", the prompt. |
 | `packages/contracts` | The request and reply shapes the API and the page share. |
 | `packages/queue` | How a job is written, so the API and the worker write it the same way. |
+| `tools/session-logs` | Not part of the app. The script that turned my Claude Code session logs into the readable files I submitted. |
 
 Why this split:
 

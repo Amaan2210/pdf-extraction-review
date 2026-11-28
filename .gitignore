@@ -5,3 +5,6 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Private words for the session-log script
+tools/session-logs/private.json
