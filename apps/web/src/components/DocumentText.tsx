@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { countChanges, diffText } from "../diff";
 import { findAll, findQuote, pieces } from "../format";
 
 const SearchIcon = () => (
@@ -8,24 +9,40 @@ const SearchIcon = () => (
   </svg>
 );
 
+const ChangesIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <path d="M3 5h10M3 11h10" />
+    <path d="M10 2l3 3-3 3M6 8l-3 3 3 3" />
+  </svg>
+);
+
+/** An earlier version's text, to show what changed since it. */
+export type Earlier = { version: number; text: string };
+
 /**
  * The version's text as a sheet of paper, with the chosen value's quote highlighted in blue.
  * The search box marks every match in yellow, so a reviewer can check a gap before confirming it missing.
+ * "Changes since" shows, in one view, the earlier version's words struck through in red and the new words in green.
  */
 export function DocumentText({
   text,
   quote,
   scrollToQuote = true,
+  earlier = null,
 }: {
   text: string | null;
   quote: string | null;
   /** False for the value selected when the page opens: the page should not move by itself. */
   scrollToQuote?: boolean;
+  /** Leave out where there is nothing to compare with, such as version 1. */
+  earlier?: Earlier | null;
 }) {
   const quoteMark = useRef<HTMLElement>(null);
   const firstHit = useRef<HTMLElement>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
+  const [showChanges, setShowChanges] = useState(false);
+  const changes = useMemo(() => (showChanges && text && earlier ? diffText(earlier.text, text) : null), [showChanges, text, earlier]);
 
   const found = text && quote ? findQuote(text, quote) : null;
   const hits = text && searching ? findAll(text, query) : [];
@@ -51,16 +68,43 @@ export function DocumentText({
   return (
     <>
       <div className="desk-head">
-        <strong>Document text</strong>
         <div className="desk-tools">
-          <span>Click a value to see its quote here.</span>
-          {!searching && (
+          {earlier && (
+            <button
+              type="button"
+              className={`tool-btn${showChanges ? " on" : ""}`}
+              aria-pressed={showChanges}
+              onClick={() => {
+                setShowChanges(!showChanges);
+                closeSearch();
+              }}
+            >
+              <ChangesIcon />
+              Changes since v{earlier.version}
+            </button>
+          )}
+          {!searching && !showChanges && (
             <button type="button" className="icon-btn" aria-label="Search the document" onClick={() => setSearching(true)}>
               <SearchIcon />
             </button>
           )}
         </div>
+        {!showChanges && <span>Click a value to see its quote here.</span>}
       </div>
+
+      {changes && (
+        <div className="diff-key" role="status">
+          <span>
+            <del>Red, struck through</del> only in v{earlier!.version}
+          </span>
+          <span>
+            <ins>Green</ins> new in this version
+          </span>
+          <span className="muted">
+            {countChanges(changes) === 1 ? "1 change" : `${countChanges(changes)} changes`} · press the button again to go back to quotes
+          </span>
+        </div>
+      )}
 
       {searching && (
         <div className="find">
@@ -88,18 +132,22 @@ export function DocumentText({
 
       <div className="doc-text">
         <pre>
-          {pieces(text, found, hits).map((p, i) => {
-            if (!p.quote && !p.hit) return p.text;
-            // The first piece of each kind is the one to scroll to.
-            const ref = p.hit ? (hitSeen ? undefined : firstHit) : quoteSeen ? undefined : quoteMark;
-            if (p.hit) hitSeen = true;
-            else quoteSeen = true;
-            return (
-              <mark key={i} ref={ref} className={p.hit ? "hit" : undefined}>
-                {p.text}
-              </mark>
-            );
-          })}
+          {changes
+            ? changes.map((p, i) =>
+                p.kind === "same" ? p.text : p.kind === "removed" ? <del key={i}>{p.text}</del> : <ins key={i}>{p.text}</ins>,
+              )
+            : pieces(text, found, hits).map((p, i) => {
+                if (!p.quote && !p.hit) return p.text;
+                // The first piece of each kind is the one to scroll to.
+                const ref = p.hit ? (hitSeen ? undefined : firstHit) : quoteSeen ? undefined : quoteMark;
+                if (p.hit) hitSeen = true;
+                else quoteSeen = true;
+                return (
+                  <mark key={i} ref={ref} className={p.hit ? "hit" : undefined}>
+                    {p.text}
+                  </mark>
+                );
+              })}
         </pre>
       </div>
     </>

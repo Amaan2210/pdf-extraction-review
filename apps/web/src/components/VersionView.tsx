@@ -2,6 +2,7 @@ import type { DocumentListReply, VersionDetailReply, VersionListReply } from "@l
 import { useEffect, useState } from "react";
 import { data } from "../data";
 import { statusLabel } from "../format";
+import { useTitle } from "../useTitle";
 import { VersionHistory } from "./DocumentDetail";
 import { ValueList } from "./ValueList";
 
@@ -21,6 +22,8 @@ export function VersionView({ id, n }: { id: string; n: number }) {
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load this version"));
   }, [id, n]);
+
+  useTitle(doc ? `${doc.title} (v${n})` : null);
 
   if (!doc || !version) return <p className="loading">{error ?? "Loading…"}</p>;
 

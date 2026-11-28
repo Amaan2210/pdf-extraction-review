@@ -13,11 +13,11 @@ docker compose up
 
 Open http://localhost:8080. Start-up runs the migrations and loads version 1 of the three sample documents. They extract by themselves within a few seconds.
 
-What to click first:
+What to click first. The list opens with three cards: the values waiting for you, review progress, and anything that failed. Below them, filter the documents by tab, title or type. A click anywhere on a row opens the document.
 
 1. **Invoice — Meridian Office Supplies.** The document text is on the left, its values on the right, each beside its quote. The first value's quote is already highlighted in the text. Click another value to see its quote.
-2. Approve some values. Correct one, with a note.
-3. Under the document text, in **Upload a new version**, pick `fixtures/documents/invoice-001.v2.pdf`. Once it has extracted, the top right shows **2 to review** and **3 carried over**. The two changed values sit under **Waiting for you** and show what version 1 had, and its review.
+2. Approve some values. Correct one, with a note. After each review, the next value waiting for review is selected.
+3. Under the document text, in **Upload a new version**, pick `fixtures/documents/invoice-001.v2.pdf`. Once it has extracted, the top right shows **2 to review** and **3 carried over**. The two changed values sit under **Waiting for you** and show what version 1 had, and its review. Click **Changes since v1** above the text to see what changed in the document: old words in red and struck through, new words in green.
 4. **Market report.** "Median household income" is a gap: "Not in the document", with Claude's reason. To check a gap yourself, click the search button above the document text and type the value.
 
 No key in `.env`? The documents fail with "No Anthropic API key is set" and a Retry button. Add the key, run `docker compose up -d --force-recreate worker`, then click Retry.
@@ -112,8 +112,9 @@ Each one in a line. The full reasons and the options we turned down are in the d
   - A value is compared with the most recent earlier value that has a review.
   - Only "not in the document" gaps can carry over. The other two always go back to the reviewer.
   - A typed-in value for a gap is never carried over, because no quote backs it.
-- **Corrections sit beside the LLM's value.** They are type-checked and saved in standard form. A review can be changed, and the latest one wins. Only the newest version can be reviewed.
+- **Corrections sit beside the LLM's value.** They are type-checked and saved in standard form. A review can be changed, and the latest one wins. So pressing Approve on a corrected value replaces the correction: the page asks first. Only the newest version can be reviewed.
 - **A new version while the old one is extracting: the newest wins.** The old version is marked "Replaced by a newer version" and its late result is refused. A version that never finished has no reviews, so nothing is lost. Uploading the same file again makes no new version.
+- **A new version can be uploaded from the list page too.** The upload panel asks whether the file is a new document or a new version of one already listed, and warns when a new document's title matches an existing one. A new document never links to an old one, so nothing carries over to it.
 - **Extraction starts by itself after upload, and "extracted" is final.** Only a failed version can be retried. A second run could otherwise change a value someone has already approved.
 - **The page polls every 2 seconds, only while something is waiting or extracting.** A status that changes three times in a few seconds does not need a live connection. Polling reads Postgres, so it stays right after a restart.
 - **Sample documents keep the ids in `fixtures/documents.json`,** for example `doc-invoice-001`. The loader only adds documents that are missing, so a restart never resets reviewed work.
@@ -129,13 +130,15 @@ Cut:
 - **An "extract again" button.** To extract again, upload a new version.
 - **Logins.**
 - **A second model to fall back on, and a circuit breaker.** The brief warns against extras.
+- **Archiving or deleting a document.** It needs a table change and new routes, and a delete must wait for any extraction in progress.
 - **Webhooks** to tell a client's own system that a document is ready. A webhook cannot reach a browser, so it does not help the page.
 
 Next:
 
 1. Keep every review edit as history.
 2. Store a "changed" flag on each value, so the page can mark a value whose old quote is gone even when the value is the same (see Known limits).
-3. Webhooks for client systems.
+3. Archive a document (hidden from the list, nothing lost), then delete with a confirm step.
+4. Webhooks for client systems.
 
 ## 7. Known limits
 
