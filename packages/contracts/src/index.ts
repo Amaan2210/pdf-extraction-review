@@ -45,6 +45,8 @@ const IsoDate = z.iso.datetime();
 export const Review = z.object({
   decision: ReviewDecision,
   correctedValue: z.string().nullable(),
+  /** Money only: the currency typed with the correction. Null means the value's own currency. */
+  correctedCurrency: z.string().nullable(),
   note: z.string().nullable(),
   carriedOver: z.boolean(),
   carriedFromVersion: z.number().int().positive().nullable(),
@@ -57,6 +59,7 @@ export const PriorValue = z.object({
   version: z.number().int().positive(),
   value: z.string().nullable(),
   quote: z.string().nullable(),
+  currency: z.string().nullable(),
   review: Review.nullable(),
 });
 export type PriorValue = z.infer<typeof PriorValue>;
@@ -74,6 +77,8 @@ export const Value = z.object({
   quote: z.string().nullable(),
   gapKind: GapKind.nullable(),
   gapReason: z.string().nullable(),
+  /** Money only: the currency as the document writes it ("$", "€", "EUR"). Null when it does not say. */
+  currency: z.string().nullable(),
   state: ValueState,
   valueInEffect: z.string().nullable(),
   review: Review.nullable(),

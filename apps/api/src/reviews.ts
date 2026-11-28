@@ -9,7 +9,7 @@
 
 import { IdParams, ReviewRequest, type ReviewReply } from "@lomi/contracts";
 import type { PrismaClient } from "@lomi/db";
-import { checkValue, standardForm } from "@lomi/extraction";
+import { checkValue, currencyOf, standardForm } from "@lomi/extraction";
 import express, { Router } from "express";
 import { fail } from "./documents.js";
 import { documentInclude, presentVersionValues } from "./present.js";
@@ -43,7 +43,7 @@ export function reviewRoutes(deps: ReviewDeps): Router {
 
     const row = await prisma.extractedValue.findUnique({
       where: { id },
-      select: { fieldType: true, version: { select: { documentId: true, versionNumber: true } } },
+      select: { fieldType: true, currency: true, version: { select: { documentId: true, versionNumber: true, text: true } } },
     });
     if (!row) return fail(res, 404, "No value with this id.");
     const { documentId, versionNumber } = row.version;
@@ -52,12 +52,18 @@ export function reviewRoutes(deps: ReviewDeps): Router {
     // form as extracted values, so "$5,320.29" is saved as "5320.29".
     let decision: "approved" | "corrected" = "approved";
     let correctedValue: string | null = null;
+    let correctedCurrency: string | null = null;
     let note: string | null = null;
     if (body.data.decision === "correct") {
       const problem = checkValue(row.fieldType, body.data.value);
       if (problem) return fail(res, 400, problem);
       decision = "corrected";
       correctedValue = standardForm(row.fieldType, body.data.value) ?? body.data.value.trim();
+      // "€4,000" keeps its €. A plain "4000" takes the value's own currency, or,
+      // for a gap, which has none, the one currency the document uses.
+      if (row.fieldType === "money") {
+        correctedCurrency = currencyOf(body.data.value, "") ?? (row.currency ? null : currencyOf("", row.version.text ?? ""));
+      }
       note = body.data.note?.trim() || null;
     }
 
@@ -74,7 +80,7 @@ export function reviewRoutes(deps: ReviewDeps): Router {
       await deps.beforeWrite?.();
       // An explicit review clears the carried-over mark and keeps the link to
       // the source review as history (T4).
-      const fields = { decision, correctedValue, note, carriedOver: false, reviewedAt: new Date() };
+      const fields = { decision, correctedValue, correctedCurrency, note, carriedOver: false, reviewedAt: new Date() };
       await tx.review.upsert({ where: { valueId: id }, create: { valueId: id, ...fields }, update: fields });
       return true;
     });

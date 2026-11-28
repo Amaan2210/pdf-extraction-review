@@ -15,6 +15,8 @@ export type Extracted = {
   value: string | null;
   quote: string | null;
   gapKind: GapKind | null;
+  /** Money only. Missing counts as null. */
+  currency?: string | null;
 };
 
 /** An earlier value, with its review decision if it has one. */
@@ -46,14 +48,15 @@ export function sameValue(type: FieldType, a: string, b: string): boolean {
  * - `not_found` then `not_found` → unchanged.
  * - Any other gap, on either side (`quote_not_found`, `invalid_value`), or a
  *   gap and a value → changed.
- * - Two values → equal after standard form, and the earlier quote is found
- *   in the new text (spacing forgiven, capitals not).
+ * - Two values → equal after standard form, the same currency, and the
+ *   earlier quote is found in the new text (spacing forgiven, capitals not).
  */
 export function isUnchanged(type: FieldType, before: Extracted, after: Extracted, afterText: string): boolean {
   if (before.gapKind !== null || after.gapKind !== null) {
     return before.gapKind === "not_found" && after.gapKind === "not_found";
   }
   if (before.value === null || after.value === null || before.quote === null) return false;
+  if ((before.currency ?? null) !== (after.currency ?? null)) return false;
   return sameValue(type, before.value, after.value) && findQuote(before.quote, afterText) !== null;
 }
 

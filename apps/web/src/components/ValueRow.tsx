@@ -1,7 +1,7 @@
 import type { GapKind, ReviewRequest, Value } from "@lomi/contracts";
 import { checkValue } from "@lomi/extraction";
 import { useState } from "react";
-import { changedSince, describePrior, fieldLabel, showValue } from "../format";
+import { changedSince, describePrior, fieldLabel, showCorrection, showValue } from "../format";
 
 type Props = {
   value: Value;
@@ -114,7 +114,7 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
         <div className="pair">
           <div className="vbox extracted">
             <span className="label">From the LLM</span>
-            <span className="value">{showValue(v.value ?? "", v.fieldType)}</span>
+            <span className="value">{showValue(v.value ?? "", v.fieldType, v.currency)}</span>
           </div>
           {v.quote && <blockquote className="quote">“{v.quote}”</blockquote>}
         </div>
@@ -123,7 +123,7 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
       {review?.decision === "corrected" && (
         <div className="vbox correction">
           <span className="label">{gap ? "Typed in" : "Correction"}</span>
-          <span className="value">{showValue(review.correctedValue ?? "", v.fieldType)}</span>
+          <span className="value">{showCorrection(review, v.fieldType, v.currency)}</span>
           {review.note && <span className="note">Note: {review.note}</span>}
         </div>
       )}
@@ -159,8 +159,8 @@ export function ValueRow({ value: v, editable, selected, onSelect, onReview }: P
         <div className="confirm" role="alert">
           <span>
             {gap
-              ? `This removes the value you typed in (${showValue(review?.correctedValue ?? "", v.fieldType)}). Confirm it missing instead?`
-              : `This replaces your correction (${showValue(review?.correctedValue ?? "", v.fieldType)}). Approve the LLM's value instead?`}
+              ? `This removes the value you typed in (${showCorrection(review, v.fieldType, v.currency)}). Confirm it missing instead?`
+              : `This replaces your correction (${showCorrection(review, v.fieldType, v.currency)}). Approve the LLM's value instead?`}
           </span>
           <div className="actions">
             <button className="primary" disabled={busy} onClick={approve}>
