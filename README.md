@@ -16,7 +16,7 @@ Open http://localhost:8080. Start-up runs the migrations and loads version 1 of 
 What to click first:
 
 1. **Invoice — Meridian Office Supplies.** The document text is on the left, its values on the right, each beside its quote. The first value's quote is already highlighted in the text. Click another value to see its quote.
-2. Approve some values. Correct one, with a note.
+2. Approve some values. Correct one, with a note. After each review, the next value waiting for review is selected.
 3. Under the document text, in **Upload a new version**, pick `fixtures/documents/invoice-001.v2.pdf`. Once it has extracted, the top right shows **2 to review** and **3 carried over**. The two changed values sit under **Waiting for you** and show what version 1 had, and its review.
 4. **Market report.** "Median household income" is a gap: "Not in the document", with Claude's reason. To check a gap yourself, click the search button above the document text and type the value.
 

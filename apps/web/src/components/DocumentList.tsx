@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { data } from "../data";
 import { statusLabel, typeLabel } from "../format";
 import { inProgress, usePoll } from "../usePoll";
+import { useTitle } from "../useTitle";
 import { UploadForm } from "./UploadForm";
 
 type Doc = DocumentListReply[number];
@@ -64,6 +65,7 @@ export function DocumentList() {
   }, []);
 
   useEffect(load, [load]);
+  useTitle("All documents");
   usePoll(docs?.some((d) => inProgress(d.status)) ?? false, load);
 
   if (!docs) return <p className="loading">{error ?? "Loading…"}</p>;
@@ -95,6 +97,8 @@ export function DocumentList() {
       </div>
 
       {error && <p className="error">{error}</p>}
+
+      <UploadForm onUploaded={load} />
 
       <div className="doc-groups">
         {groups.map((g) => {
@@ -128,8 +132,6 @@ export function DocumentList() {
           );
         })}
       </div>
-
-      <UploadForm onUploaded={load} />
     </div>
   );
 }

@@ -17,6 +17,17 @@ export function selectedValue(values: Value[], pickedId: string | null): Value |
 }
 
 /**
+ * The value to select after one is reviewed: the next one still waiting below it, else the first one
+ * still waiting, else null (nothing left, so the selection stays where it is).
+ */
+export function nextWaiting(values: Value[], reviewedId: string): string | null {
+  const waiting = sortValues(values).filter((v) => v.state === "pending");
+  const at = waiting.findIndex((v) => v.id === reviewedId);
+  const rest = [...waiting.slice(at + 1), ...waiting.slice(0, Math.max(at, 0))].filter((v) => v.id !== reviewedId);
+  return rest[0]?.id ?? null;
+}
+
+/**
  * One version as a split screen: its values as a form, beside the document text as a sheet of paper.
  * Shared by the current and the read-only views.
  */
@@ -54,7 +65,16 @@ export function ValueList({
           editable={editable}
           selected={v.id === selected?.id}
           onSelect={() => setPickedId(v.id)}
-          onReview={onReview && ((request) => onReview(v.id, request))}
+          onReview={
+            onReview &&
+            (async (request) => {
+              // Worked out before the review lands, while the list still shows what was waiting.
+              const next = nextWaiting(values, v.id);
+              await onReview(v.id, request);
+              // Saved: move on to the next value waiting for review, so the reviewer does not hunt for it.
+              setPickedId(next ?? v.id);
+            })
+          }
         />
       ))}
     </ul>

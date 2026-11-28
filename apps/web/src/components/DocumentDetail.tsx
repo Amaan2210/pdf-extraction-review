@@ -4,6 +4,7 @@ import { data, OutOfDateError } from "../data";
 import { statusLabel, typeLabel, when } from "../format";
 import { applyReview } from "../progress";
 import { inProgress, usePoll } from "../usePoll";
+import { useTitle } from "../useTitle";
 import { ValueList } from "./ValueList";
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong");
@@ -102,6 +103,7 @@ export function DocumentDetail({ id }: { id: string }) {
   }, [load]);
 
   useEffect(reload, [reload]);
+  useTitle(doc?.title ?? null);
   usePoll(doc ? inProgress(doc.status) : false, reload);
 
   /** The reply is the reviewed value: swap it in and count again. Reload only on a 409. */
