@@ -2,9 +2,7 @@
 
 Upload a PDF. An LLM pulls out the fields for its type, and each value comes with the quote it came from. A reviewer approves or corrects each value. When a revised PDF arrives, reviews whose evidence did not change carry over, and the rest go back to the reviewer.
 
-Lomi's brief is in [docs/BRIEF.md](docs/BRIEF.md).
-
-**Live link:** https://lomi.amaankhan.site. It is this repo's Compose setup on one small server, with Caddy in front for HTTPS (that part is on the server only). It runs on my API key, so it may be switched off after the review.
+The brief is in [docs/BRIEF.md](docs/BRIEF.md).
 
 ## 1. Run it
 
